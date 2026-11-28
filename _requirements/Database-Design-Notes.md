@@ -2,7 +2,7 @@
 
 > **📌 ไฟล์นี้คือจุดเริ่มต้น** เมื่อกลับมาทำงานต่อ ให้อ่านไฟล์นี้ก่อน
 > สถานะ: **รอข้อมูลจากลูกค้า** (ดูหัวข้อที่ 7 คำถามค้างตอบ ซึ่งเป็น**รายการคำถามชุดเดียวของโปรเจกต์**)
-> อัปเดตล่าสุด: 2026-11-18
+> อัปเดตล่าสุด: 2026-11-28
 >
 > | ไฟล์ | ใช้เมื่อ |
 > |---|---|
@@ -205,7 +205,7 @@
 | วันที่ | dayjs + plugin buddhistEra, timezone, utc |
 | Backend | NestJS 12 (ESM) + zod ผ่าน `StandardSchemaValidationPipe` ที่มีในตัว Nest (ไม่ต้องใช้ nestjs-zod) |
 | Database | MariaDB (Hostinger) + Prisma + @prisma/adapter-mariadb |
-| Auth | **Better Auth** ✅ (Nest adapter) เก็บ session ในตาราง MariaDB ห้ามเก็บใน RAM เพราะ Hostinger อาจ restart process แล้วผู้ใช้หลุดทั้งหมด, cookie httpOnly, argon2/bcryptjs, Nodemailer + SMTP Hostinger |
+| Auth | **Better Auth** ✅ (Nest adapter) เก็บ session ในตาราง MariaDB ห้ามเก็บใน RAM เพราะ Hostinger อาจ restart process แล้วผู้ใช้หลุดทั้งหมด, cookie httpOnly, hash รหัสผ่านด้วย scrypt ของ Better Auth (ไม่ใช้ argon2 เพราะต้องลง native module ซึ่งเสี่ยงติดตั้งไม่ผ่านบน Hostinger), Nodemailer + SMTP Hostinger (ดู 5.4) |
 | สิทธิ์ (RBAC) | @casl/ability + Nest Guard |
 | ไฟล์ / เอกสาร | exceljs, pdf-lib (รวม/เรียง PDF label ของ platform เท่านั้น), bwip-js (barcode), thai-baht-text, browser-image-compression (สลิป) |
 | เงิน | decimal.js + DECIMAL(12,2) |
@@ -257,9 +257,9 @@ packages/shared  zod schema, type, enum สถานะ order
 
 ## 5.3 Database ฉบับแรก ✅ (สร้างแล้ว 2026-11-24)
 
-แบบเต็มทุกคอลัมน์อยู่ในชีต `Database` ของ `Documents/Project Detail.xlsx` (ไม่อยู่ใน git) และเขียนเป็นโค้ดแล้วใน `apps/api/prisma/schema.prisma` + migration `prisma/migrations/*_init`
+แบบเต็มทุกคอลัมน์อยู่ในชีต `Database` ของ `Documents/Project Detail.xlsx` (ไม่อยู่ใน git) และเขียนเป็นโค้ดแล้วใน `apps/api/prisma/schema.prisma` + migration `prisma/migrations/*_init` (แก้เพิ่มด้วย `*_add_better_auth_columns` 2026-11-28 ดู 5.4)
 
-- **52 ตาราง** 9 กลุ่ม: ผู้ใช้/สิทธิ์, ข้อมูลหลัก (ช่องทาง สินค้า ราคา ค่าส่ง ขนส่ง), ลูกค้า, ออเดอร์ + รอบส่ง, การจัดส่ง, การรับเงิน, เอกสารบัญชี, platform + import, งานเบื้องหลัง
+- **53 ตาราง** (52 + `rate_limits` ที่เพิ่ม 2026-11-28) 9 กลุ่ม: ผู้ใช้/สิทธิ์, ข้อมูลหลัก (ช่องทาง สินค้า ราคา ค่าส่ง ขนส่ง), ลูกค้า, ออเดอร์ + รอบส่ง, การจัดส่ง, การรับเงิน, เอกสารบัญชี, platform + import, งานเบื้องหลัง
 - ไม่มีตารางสต็อกและ lot (Q24–25 ตอบว่าไม่จำเป็น)
 - **หน่วย**: เต้าหู้ = ชิ้น, น้ำจิ้ม = ชุด, ค่าส่ง = ครั้ง/ออเดอร์
 - **สถานะออเดอร์** (Q6): `received` → `awaiting_confirm` → `in_production` → `ready_to_ship` → `in_transit` → `delivered` (+ `cancelled`) "ส่งไม่ครบ" ไม่ใช่สถานะ ให้คำนวณจาก `shipment_items`
@@ -269,6 +269,18 @@ packages/shared  zod schema, type, enum สถานะ order
 - **Seed** (`apps/api/prisma/seed.sql`): 7 ช่องทาง, 2 สินค้า, 4 กลุ่มราคา, 11 กฎราคา, 4 กฎค่าส่ง, 2 ภาค + 77 จังหวัด (กทม. ปริมณฑล ภาคใต้ = 20 จังหวัด ตาม Q3), 5 ขนส่ง, เหตุผลยกเลิก 3 ข้อ (Q39) + "อื่นๆ", 6 Role + 12 เมนู + สิทธิ์ตั้งต้น, เวลาตัดรอบ
 - ยังไม่ seed (ต้องใช้ข้อมูลจริง กรอกในระบบ): ร้านบน platform, บัญชีธนาคาร, ผู้ใช้ (รอทำ Better Auth)
 - สมมติฐานที่ยังต้องยืนยันกับลูกค้า: A1–A8 ในชีต `Database` (เช่น ออเดอร์ช่วง 10:00–13:00 ไปรอบไหน, ค่าส่ง Lazada นอก กทม., ค่าส่ง Shopee/TikTok 150 ใครเก็บ) และสิทธิ์ตั้งต้นของแต่ละ Role ใน seed
+
+## 5.4 Better Auth กับ schema ✅ (spike 2026-11-28)
+
+ทดสอบ `better-auth` 1.7.28 + Prisma adapter กับ MariaDB 11.8 (Docker) ก่อนเขียนโมดูล auth จริง (ยังไม่ได้ทดสอบผ่าน NestJS)
+
+- **ID แบบ BIGINT ใช้ได้**: ตั้ง `advanced.database.generateId: "serial"` (หรือ `false`) Better Auth คืน id เป็น string เช่น `"7"` และส่ง JSON ได้ ไม่ต้องเปลี่ยน id ของตาราง auth
+- **ปิด sign-up** (`emailAndPassword.disableSignUp: true`): ปิดทั้งจากหน้าเว็บและ `auth.api.signUpEmail` ฝั่ง server ด้วย ดังนั้น Admin สร้างผู้ใช้ผ่าน service ของเราเอง (insert `users` + `auth_accounts` ด้วย `hashPassword` จาก `better-auth/crypto`) ตรงกับ SRS 60 และเติม `username`, `role_id` ได้
+- **Better Auth ตรวจ schema ตอนเริ่มทำงาน** ถ้าขาดคอลัมน์จะหยุดทำงาน (`Prisma schema mismatch`) จึงเพิ่มคอลัมน์ nullable ที่ยังไม่ได้ใช้: `users.image` และใน `auth_accounts` ได้แก่ `access_token`, `refresh_token`, `id_token`, `access_token_expires_at`, `refresh_token_expires_at`, `scope` **ให้ `validateSchema` เปิดไว้** ถ้าอัปเกรดแล้ว schema ไม่ตรงจะรู้ทันที
+- **rate limit**: ค่าเริ่มต้นเก็บใน RAM ใช้ไม่ได้บน Hostinger จึงเพิ่มตาราง `rate_limits` แล้วตั้ง `rateLimit.storage: "database"`
+- login, reset password (token ใน `auth_verifications` ถูกลบหลังใช้) และ logout ผ่านทั้งหมด
+- **ต้องตั้งเพิ่มตอนทำจริง**: session อายุ 7 วันเป็นค่าเริ่มต้น ต้องปรับตาม Q44 (SRS 1), `trustedOrigins` ใส่ `http://localhost:5173` ตอน dev, ไม่ใช้ plugin `admin` ของ Better Auth (Role ของเราอยู่ใน `roles`/`role_permissions`), ต้องปิด body parser ของ Nest ตาม adapter `@thallesp/nestjs-better-auth`
+- **ห้ามอัปเกรด Prisma เป็น 8**: Better Auth ยังไม่รองรับ (Prisma ล็อกไว้ที่ 7.10.1)
 
 ---
 

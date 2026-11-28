@@ -95,14 +95,15 @@ pnpm --filter @sahasa/api exec prisma generate
 
 ## สถานะปัจจุบัน
 
-- **Database ฉบับแรกสร้างแล้ว (2026-11-24)**: 52 ตารางใน `apps/api/prisma/schema.prisma` + migration `init` + `prisma/seed.sql` สรุปอยู่ใน Notes section 5.3 ใช้ตารางที่มีอยู่ก่อน ถ้าต้องเพิ่มหรือแก้ตาราง/คอลัมน์ ต้องถามก่อนเสมอ (ดู "ต้องถามก่อนทำ")
+- **Database ฉบับแรกสร้างแล้ว (2026-11-24)**: 53 ตารางใน `apps/api/prisma/schema.prisma` + migration `init` และ `add_better_auth_columns` (2026-11-28) + `prisma/seed.sql` สรุปอยู่ใน Notes section 5.3 ใช้ตารางที่มีอยู่ก่อน ถ้าต้องเพิ่มหรือแก้ตาราง/คอลัมน์ ต้องถามก่อนเสมอ (ดู "ต้องถามก่อนทำ")
   - DB บนเครื่อง: `docker compose up -d` (MariaDB 11.8 + phpMyAdmin :8080) แล้ว `prisma migrate dev` และ `pnpm --filter @sahasa/api db:seed`
   - `created_by` / `updated_by` / `deleted_by` ไม่มี FK และ unique ของตารางที่ soft delete เป็น UNIQUE ธรรมดา (service ต้องเปลี่ยนค่าตอนลบถ้าจะให้ใช้ซ้ำได้)
   - DATETIME เก็บ UTC ส่วน DATE (เช่น `round_date`) เป็นวันไทย ห้ามแปลง timezone ซ้ำ
   - สมมติฐาน A1–A8 และสิทธิ์ตั้งต้นของแต่ละ Role ยังรอลูกค้ายืนยัน
 - สถานะ order ใน `packages/shared/src/order-status.ts` ตาม Q6 แล้ว ต้องตรงกับ `enum OrderStatus` ใน schema.prisma (มี test `order-status.spec.ts` ตรวจ) "ส่งไม่ครบ" ไม่ใช่สถานะ ให้คำนวณจาก `shipment_items`
 - ไม่ทำโมดูลสต็อกและ lot (Q24–25)
-- ยังไม่มี: login (Better Auth), user admin คนแรก, ข้อมูลร้านบน platform และบัญชีธนาคาร, query จริงใน service
+- **Better Auth**: spike ผ่านแล้ว (2026-11-28) วิธีตั้งค่าที่ต้องใช้อยู่ใน Notes section 5.4 (id แบบ serial, ปิด sign-up, rate limit เก็บใน DB, ห้ามอัปเกรด Prisma เป็น 8)
+- ยังไม่มี: โมดูล login (Better Auth), user admin คนแรก, ข้อมูลร้านบน platform และบัญชีธนาคาร, query จริงใน service
 - คำถามลูกค้าที่ยังค้าง (โดยเฉพาะบัญชี/ภาษี ข้อ 13–21) อยู่ใน Notes section 7 ห้ามเดาคำตอบเอง
 - เรื่องที่ตัดสินใจใหม่ให้บันทึกลง Notes ด้วย ไม่ใช่เก็บไว้ในแชตอย่างเดียว
 

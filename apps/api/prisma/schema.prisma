@@ -205,6 +205,8 @@ model User {
   email         String    @unique @db.VarChar(255)
   emailVerified Boolean   @default(false) @map("email_verified")
   name          String    @db.VarChar(100)
+  /// Required by Better Auth (avatar URL); not used by the app yet
+  image         String?   @db.VarChar(500)
   phone         String?   @db.VarChar(20)
   roleId        BigInt    @map("role_id") @db.UnsignedBigInt
   isActive      Boolean   @default(true) @map("is_active")
@@ -236,16 +238,23 @@ model User {
 
 /// ข้อมูล login ของ Better Auth (เก็บ hash รหัสผ่าน)
 model AuthAccount {
-  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
-  userId     BigInt   @map("user_id") @db.UnsignedBigInt
-  providerId String   @default("credential") @map("provider_id") @db.VarChar(50)
-  accountId  String   @map("account_id") @db.VarChar(255)
-  /// argon2 hash, never the plain password
-  password   String?  @db.VarChar(255)
-  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
-  createdBy  BigInt?  @map("created_by") @db.UnsignedBigInt
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
-  updatedBy  BigInt?  @map("updated_by") @db.UnsignedBigInt
+  id                    BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId                BigInt    @map("user_id") @db.UnsignedBigInt
+  providerId            String    @default("credential") @map("provider_id") @db.VarChar(50)
+  accountId             String    @map("account_id") @db.VarChar(255)
+  /// scrypt hash from Better Auth, never the plain password
+  password              String?   @db.VarChar(255)
+  /// OAuth columns required by Better Auth; unused while only email/password is enabled
+  accessToken           String?   @map("access_token") @db.Text
+  refreshToken          String?   @map("refresh_token") @db.Text
+  idToken               String?   @map("id_token") @db.Text
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.DateTime(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.DateTime(3)
+  scope                 String?   @db.VarChar(500)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  createdBy             BigInt?   @map("created_by") @db.UnsignedBigInt
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy             BigInt?   @map("updated_by") @db.UnsignedBigInt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -286,6 +295,19 @@ model AuthVerification {
 
   @@index([identifier])
   @@map("auth_verifications")
+}
+
+/// ตัวนับ rate limit ของ Better Auth (storage: "database")
+/// เก็บใน MariaDB เพราะ Hostinger อาจ restart process ห้ามเก็บใน RAM
+model RateLimit {
+  id          BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  /// IP + path, set by Better Auth
+  key         String @unique @db.VarChar(255)
+  count       Int
+  /// Epoch milliseconds of the last request
+  lastRequest BigInt @map("last_request")
+
+  @@map("rate_limits")
 }
 
 /// Role ของผู้ใช้ ตั้งต้น 6 Role และสร้างเพิ่มเองได้ (Q22)
