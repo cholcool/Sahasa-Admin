@@ -15,12 +15,18 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "storybook": "pnpm --filter @sahasa/web storybook",
-    "lint:fix": "oxlint --type-aware --fix"
+    "lint:fix": "oxlint --type-aware --fix",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint && pnpm typecheck",
+    "pre-push": "pnpm test"
   },
   "devDependencies": {
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2001",
-    "prettier": "^3.4.2"
+    "prettier": "^3.4.2",
+    "simple-git-hooks": "^2.14.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
