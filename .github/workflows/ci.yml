@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main, cholcool, fineart09]
+  pull_request:
+    branches: [main, cholcool]
+
+# Cancel the previous run of the same branch when pushing again quickly
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Dummy value for `prisma generate` only; CI does not connect to a real database
+      DATABASE_URL: mysql://ci:ci@localhost:3306/ci
+      # Nobody commits in CI, so do not install the local git hooks
+      SKIP_INSTALL_SIMPLE_GIT_HOOKS: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # shared dist and the Prisma Client are gitignored; build them before lint/typecheck
+      - run: pnpm --filter @sahasa/shared build
+      - run: pnpm --filter @sahasa/api exec prisma generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Install Chromium for story tests
+        run: pnpm --filter @sahasa/web exec playwright install --with-deps chromium
+
+      - name: Test
+        run: pnpm test
