@@ -11,13 +11,14 @@ import {
 import { DatePickerInput } from '@mantine/dates';
 import { IconCalendar, IconFileUpload, IconFilterOff, IconPlus } from '@tabler/icons-react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useMemo, useState } from 'react';
 import { AnchorLink } from '@/components/ui/links';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { OrderMobileCard } from '@/features/orders/components/OrderMobileCard';
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
 import { CHANNEL_LABEL_TH, DELIVERY_STATE, PAYMENT_STATE } from '@/features/orders/labels';
 import { filterOrders } from '@/features/orders/filter-orders';
@@ -36,11 +37,11 @@ export const Route = createFileRoute('/_app/orders/')({
 
 const STATUS_TABS: (OrderStatus | 'all')[] = [
   'all',
-  'pending_review',
-  'confirmed',
-  'factory_accepted',
-  'partially_shipped',
-  'shipped',
+  'received',
+  'awaiting_confirm',
+  'in_production',
+  'ready_to_ship',
+  'in_transit',
   'delivered',
   'cancelled',
 ];
@@ -244,7 +245,7 @@ function OrderListPage() {
             </Button>
           </Group>
 
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             highlightOnHover
@@ -261,8 +262,9 @@ function OrderListPage() {
             paginationText={({ from, to, totalRecords }) => `${from}–${to} จาก ${totalRecords}`}
             selectedRecords={selected}
             onSelectedRecordsChange={setSelected}
-            isRecordSelectable={(r) => r.status === 'pending_review'}
+            isRecordSelectable={(r) => r.status === 'received'}
             noRecordsText="ไม่พบ Order"
+            renderMobileCard={(r) => <OrderMobileCard order={r} today={today} />}
             columns={[
               {
                 accessor: 'orderNumber',

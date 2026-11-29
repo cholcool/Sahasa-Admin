@@ -1,7 +1,7 @@
 import { Alert, Button, Checkbox, Paper, Stack, Switch } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SimpleItemModal } from '@/features/master/components/SimpleItemModal';
@@ -47,7 +47,7 @@ function CancelReasonsPage() {
         }
       />
       <Paper withBorder radius="lg" p="md">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           idAccessor="order"

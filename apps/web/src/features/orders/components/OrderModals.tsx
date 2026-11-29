@@ -37,7 +37,7 @@ export function CancelOrderModal({
 }: ModalProps & { onConfirm: (reason: string, note: string) => void }) {
   const [reason, setReason] = useState(CANCEL_REASONS[0] ?? '');
   const [note, setNote] = useState('');
-  const accepted = order.status === 'factory_accepted';
+  const accepted = order.status === 'in_production' || order.status === 'ready_to_ship';
   return (
     <ConfirmModal
       opened={opened}

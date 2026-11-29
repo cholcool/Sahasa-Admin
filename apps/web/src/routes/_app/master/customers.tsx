@@ -3,7 +3,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { CHANNELS } from '@sahasa/shared';
 import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useMemo, useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -111,7 +111,7 @@ function CustomersPage() {
               allowDeselect={false}
             />
           </Group>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             minHeight={200}

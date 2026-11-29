@@ -22,6 +22,7 @@ import { isMarketplace } from '@/features/mock/catalog';
 import { productQty, roundLabel, roundOrders } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 04-02 Production summary per round (SRS 22, 14) */
 export const Route = createFileRoute('/_app/factory/production')({
@@ -39,7 +40,9 @@ function ProductionSummaryPage() {
   const total = productQty(orders);
   // "Picked" = orders the factory has packed (accepted with a printed pick list, or already shipped)
   const picked = productQty(
-    orders.filter((o) => o.status !== 'confirmed' && (o.printed.pickList > 0 || o.shippedAt)),
+    orders.filter(
+      (o) => o.status !== 'awaiting_confirm' && (o.printed.pickList > 0 || o.shippedAt),
+    ),
   );
   const inserted = orders.filter((o) => o.insertedAfterCutoff);
   const [tofu, sauce] = db.products;
@@ -122,50 +125,48 @@ function ProductionSummaryPage() {
         })}
       </SimpleGrid>
       <SectionCard title="แยกตามขนส่ง">
-        <Table.ScrollContainer minWidth={560}>
-          <Table striped>
-            <Table.Thead>
+        <ResponsiveTable minWidth={560} striped>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>ขนส่ง</Table.Th>
+              <Table.Th ta="right">จำนวน Order</Table.Th>
+              <Table.Th ta="right">เต้าหู้ (ชิ้น)</Table.Th>
+              <Table.Th ta="right">น้ำจิ้ม (ชุด)</Table.Th>
+              <Table.Th>ใบปะหน้า</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {byCarrier.length === 0 && (
               <Table.Tr>
-                <Table.Th>ขนส่ง</Table.Th>
-                <Table.Th ta="right">จำนวน Order</Table.Th>
-                <Table.Th ta="right">เต้าหู้ (ชิ้น)</Table.Th>
-                <Table.Th ta="right">น้ำจิ้ม (ชุด)</Table.Th>
-                <Table.Th>ใบปะหน้า</Table.Th>
+                <Table.Td colSpan={5}>
+                  <Text c="dimmed" ta="center">
+                    ไม่มี Order ในรอบนี้
+                  </Text>
+                </Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {byCarrier.length === 0 && (
-                <Table.Tr>
-                  <Table.Td colSpan={5}>
-                    <Text c="dimmed" ta="center">
-                      ไม่มี Order ในรอบนี้
-                    </Text>
-                  </Table.Td>
-                </Table.Tr>
-              )}
-              {byCarrier.map((r) => (
-                <Table.Tr key={r.carrier}>
-                  <Table.Td>{r.carrier}</Table.Td>
-                  <Table.Td ta="right">{r.orders}</Table.Td>
-                  <Table.Td ta="right">{r.tofu}</Table.Td>
-                  <Table.Td ta="right">{r.sauce}</Table.Td>
-                  <Table.Td>
-                    <StatusBadge color={r.labelColor}>{r.label}</StatusBadge>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-            <Table.Tfoot>
-              <Table.Tr fw={700}>
-                <Table.Td>รวม</Table.Td>
-                <Table.Td ta="right">{sum('orders')}</Table.Td>
-                <Table.Td ta="right">{sum('tofu')}</Table.Td>
-                <Table.Td ta="right">{sum('sauce')}</Table.Td>
-                <Table.Td />
+            )}
+            {byCarrier.map((r) => (
+              <Table.Tr key={r.carrier}>
+                <Table.Td>{r.carrier}</Table.Td>
+                <Table.Td ta="right">{r.orders}</Table.Td>
+                <Table.Td ta="right">{r.tofu}</Table.Td>
+                <Table.Td ta="right">{r.sauce}</Table.Td>
+                <Table.Td>
+                  <StatusBadge color={r.labelColor}>{r.label}</StatusBadge>
+                </Table.Td>
               </Table.Tr>
-            </Table.Tfoot>
-          </Table>
-        </Table.ScrollContainer>
+            ))}
+          </Table.Tbody>
+          <Table.Tfoot>
+            <Table.Tr fw={700}>
+              <Table.Td>รวม</Table.Td>
+              <Table.Td ta="right">{sum('orders')}</Table.Td>
+              <Table.Td ta="right">{sum('tofu')}</Table.Td>
+              <Table.Td ta="right">{sum('sauce')}</Table.Td>
+              <Table.Td />
+            </Table.Tr>
+          </Table.Tfoot>
+        </ResponsiveTable>
       </SectionCard>
       <PrintPreviewModal
         opened={printOpened}

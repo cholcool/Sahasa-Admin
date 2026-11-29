@@ -1,6 +1,6 @@
 import { Group, Paper, Select, Stack, Text } from '@mantine/core';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -106,7 +106,7 @@ function StockLedgerPage() {
               }}
             />
           </Group>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             idAccessor="id"

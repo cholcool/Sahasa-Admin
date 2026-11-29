@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { deliveryRoundFor, parseTime } from '@/features/master/cutoff';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 08-07 Cut-off time, non-delivery days and edit window (SRS 56) */
 export const Route = createFileRoute('/_app/master/cutoff')({
@@ -128,7 +129,7 @@ function CutoffPage() {
                   เพิ่มวันหยุด
                 </Button>
               </Group>
-              <Table withTableBorder>
+              <ResponsiveTable withTableBorder>
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>วันที่</Table.Th>
@@ -149,7 +150,7 @@ function CutoffPage() {
                     </Table.Tr>
                   ))}
                 </Table.Tbody>
-              </Table>
+              </ResponsiveTable>
             </Stack>
           </SectionCard>
         </Grid.Col>

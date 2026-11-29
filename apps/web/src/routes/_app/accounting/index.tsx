@@ -12,7 +12,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { IconFileExport } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { KeyValue } from '@/components/ui/KeyValue';
@@ -116,7 +116,7 @@ function RevenuePage() {
             <Tabs.Tab value="err">ผิดพลาด ({errors.length})</Tabs.Tab>
           </Tabs.List>
         </Tabs>
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           idAccessor="order"

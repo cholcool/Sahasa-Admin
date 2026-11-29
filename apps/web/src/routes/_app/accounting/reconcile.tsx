@@ -16,7 +16,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { IconUpload } from '@tabler/icons-react';
 import type { Channel } from '@sahasa/shared';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { KeyValue } from '@/components/ui/KeyValue';
@@ -158,7 +158,7 @@ function ReconcilePage() {
             <Tabs.Tab value="ok">ตรง ({all.length - bad.length})</Tabs.Tab>
           </Tabs.List>
         </Tabs>
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           idAccessor="order"

@@ -1,7 +1,7 @@
 import { Button, Paper, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkuMatchModal, type UnmappedSku } from '@/features/platforms/components/SkuMatchModal';
@@ -75,7 +75,7 @@ function SkuMappingPage() {
         }
       />
       <Paper withBorder radius="lg" p="md">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           records={RULES}

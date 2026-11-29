@@ -11,8 +11,8 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { IconPrinter } from '@tabler/icons-react';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { AnchorLink } from '@/components/ui/links';
@@ -20,28 +20,43 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatGrid } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryModals';
+import { factoryQueueSearchSchema } from '@/features/factory/queue-search';
 import { acceptOrders } from '@/features/mock/actions';
 import { carrierName, itemsText, nextCutoff, roundLabel } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
-import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
+import {
+  ORDER_STATUS_COLOR,
+  OrderStatusBadge,
+} from '@/features/orders/components/OrderStatusBadge';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 
 /** 04-01 Factory order queue (SRS 20, 21, 28) */
 export const Route = createFileRoute('/_app/factory/')({
+  validateSearch: factoryQueueSearchSchema,
   component: FactoryQueuePage,
 });
 
-const selectable = (r: MockOrder) => r.status === 'confirmed';
+const selectable = (r: MockOrder) => r.status === 'awaiting_confirm';
 
 function FactoryQueuePage() {
   const db = useMockDb();
   const today = todayIso();
   const cutoff = nextCutoff();
-  const rounds = [0, 1, 2].map((i) => dayjs(today).add(i, 'day').format('YYYY-MM-DD'));
-  const [round, setRound] = useState(today);
-  const [tab, setTab] = useState<string | null>('all');
+  // Round and carrier tab live in the URL so dashboard cards can open a filtered queue
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const round = search.round ?? today;
+  const tab = search.carrier ?? 'all';
+  const nextRounds = [0, 1, 2].map((i) => dayjs(today).add(i, 'day').format('YYYY-MM-DD'));
+  const rounds = nextRounds.includes(round) ? nextRounds : [round, ...nextRounds];
+  const setRound = (value: string) =>
+    void navigate({ search: (prev) => ({ ...prev, round: value === today ? undefined : value }) });
+  const setTab = (value: string | null) => {
+    const carrier = db.carriers.find((c) => c.id === value)?.id;
+    void navigate({ search: (prev) => ({ ...prev, carrier }) });
+  };
   const [selected, setSelected] = useState<MockOrder[]>([]);
   const [toAccept, setToAccept] = useState<MockOrder[]>([]);
   const [flagged, setFlagged] = useState<MockOrder | null>(null);
@@ -51,13 +66,13 @@ function FactoryQueuePage() {
     .filter(
       (o) =>
         o.roundDate === round &&
-        (['confirmed', 'factory_accepted'].includes(o.status) ||
+        (['awaiting_confirm', 'in_production', 'ready_to_ship'].includes(o.status) ||
           (o.status === 'cancelled' && o.acceptedAt)),
     )
     .toSorted((a, b) => a.orderedAt.localeCompare(b.orderedAt));
   const rows = inRound.filter((r) => tab === 'all' || r.carrierId === tab);
   const futureCount = (d: string) =>
-    db.orders.filter((o) => o.roundDate === d && o.status === 'confirmed').length;
+    db.orders.filter((o) => o.roundDate === d && o.status === 'awaiting_confirm').length;
 
   return (
     <Stack>
@@ -105,13 +120,14 @@ function FactoryQueuePage() {
         items={[
           {
             label: 'รอโรงงานรับ',
-            value: inRound.filter((o) => o.status === 'confirmed').length,
+            value: inRound.filter((o) => o.status === 'awaiting_confirm').length,
             color: 'blue',
           },
           {
             label: 'โรงงานรับแล้ว',
-            value: inRound.filter((o) => o.status === 'factory_accepted').length,
-            color: 'gray',
+            value: inRound.filter((o) => ['in_production', 'ready_to_ship'].includes(o.status))
+              .length,
+            color: ORDER_STATUS_COLOR.in_production,
           },
           {
             label: 'แทรกหลังตัดรอบ',
@@ -159,7 +175,7 @@ function FactoryQueuePage() {
               </Button>
             </Group>
           </Group>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             highlightOnHover
@@ -167,6 +183,14 @@ function FactoryQueuePage() {
             idAccessor="orderNumber"
             records={rows}
             noRecordsText="ไม่มี Order ในรอบนี้"
+            renderMobileCard={(r) => (
+              <QueueCard
+                order={r}
+                items={itemsText(r, db.products)}
+                onFlag={setFlagged}
+                onAccept={(o) => setToAccept([o])}
+              />
+            )}
             selectedRecords={selected}
             onSelectedRecordsChange={setSelected}
             isRecordSelectable={selectable}
@@ -200,32 +224,13 @@ function FactoryQueuePage() {
               {
                 accessor: 'note',
                 title: 'หมายเหตุ',
-                render: (r) => {
-                  if (r.status === 'cancelled')
-                    return <StatusBadge color="brand">ยกเลิกหลังรับ</StatusBadge>;
-                  if (r.editedAfterAccept)
-                    return (
-                      <UnstyledButton onClick={() => setFlagged(r)}>
-                        <Badge color="brand" variant="light" radius="xl" tt="none">
-                          แก้ไขหลังรับ · ดู
-                        </Badge>
-                      </UnstyledButton>
-                    );
-                  if (r.insertedAfterCutoff)
-                    return <StatusBadge color="orange">แทรกหลังตัดรอบ</StatusBadge>;
-                  return '—';
-                },
+                render: (r) => (hasNote(r) ? <QueueNote order={r} onFlag={setFlagged} /> : '—'),
               },
               {
                 accessor: 'actions',
                 title: '',
                 textAlign: 'right',
-                render: (r) =>
-                  r.status === 'confirmed' && (
-                    <Button size="compact-xs" variant="default" onClick={() => setToAccept([r])}>
-                      รับ
-                    </Button>
-                  ),
+                render: (r) => <AcceptButton order={r} onAccept={(o) => setToAccept([o])} />,
               },
             ]}
           />
@@ -271,6 +276,76 @@ function FactoryQueuePage() {
         onClose={() => setFlagged(null)}
         order={flagged}
       />
+    </Stack>
+  );
+}
+
+const hasNote = (o: MockOrder) =>
+  o.status === 'cancelled' || Boolean(o.editedAfterAccept) || Boolean(o.insertedAfterCutoff);
+
+/** Why an order in the queue needs attention (cancelled / edited / inserted after cut-off) */
+function QueueNote({ order, onFlag }: { order: MockOrder; onFlag: (o: MockOrder) => void }) {
+  if (order.status === 'cancelled') return <StatusBadge color="brand">ยกเลิกหลังรับ</StatusBadge>;
+  if (order.editedAfterAccept)
+    return (
+      <UnstyledButton onClick={() => onFlag(order)}>
+        <Badge color="brand" variant="light" radius="xl" tt="none">
+          แก้ไขหลังรับ · ดู
+        </Badge>
+      </UnstyledButton>
+    );
+  if (order.insertedAfterCutoff) return <StatusBadge color="orange">แทรกหลังตัดรอบ</StatusBadge>;
+  return null;
+}
+
+function AcceptButton({ order, onAccept }: { order: MockOrder; onAccept: (o: MockOrder) => void }) {
+  if (order.status !== 'awaiting_confirm') return null;
+  return (
+    <Button size="compact-xs" variant="default" onClick={() => onAccept(order)}>
+      รับ
+    </Button>
+  );
+}
+
+/** Compact mobile card: number + status · customer + channel · items · carrier, note and accept */
+function QueueCard({
+  order,
+  items,
+  onFlag,
+  onAccept,
+}: {
+  order: MockOrder;
+  items: string;
+  onFlag: (o: MockOrder) => void;
+  onAccept: (o: MockOrder) => void;
+}) {
+  return (
+    <Stack gap={4}>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <AnchorLink to="/orders/$orderId" params={{ orderId: order.orderNumber }} fw={600}>
+          {order.orderNumber}
+        </AnchorLink>
+        <OrderStatusBadge status={order.status} />
+      </Group>
+      <Text size="sm" truncate>
+        {order.customerName}
+        <Text span size="xs" c="dimmed">
+          {' · '}
+          {CHANNEL_LABEL_TH[order.channel]}
+        </Text>
+      </Text>
+      <Text size="sm" fw={600}>
+        {items}
+      </Text>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Group gap={6} wrap="wrap" miw={0}>
+          <Text size="xs" c="dimmed">
+            {carrierName(order.carrierId)}
+          </Text>
+          <QueueNote order={order} onFlag={onFlag} />
+        </Group>
+        <AcceptButton order={order} onAccept={onAccept} />
+      </Group>
     </Stack>
   );
 }

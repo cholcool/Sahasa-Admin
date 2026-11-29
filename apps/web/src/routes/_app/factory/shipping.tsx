@@ -16,7 +16,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { AnchorLink } from '@/components/ui/links';
@@ -29,7 +29,7 @@ import {
   recordTracking,
 } from '@/features/mock/actions';
 import { isMarketplace, PLATFORM_OF } from '@/features/mock/catalog';
-import { carrierName } from '@/features/mock/selectors';
+import { carrierName, isShortShipped } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import type { CarrierId, MockOrder } from '@/features/mock/types';
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
@@ -37,6 +37,7 @@ import { SlipThumbnails } from '@/features/orders/components/SlipThumbnails';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { formatThaiDate } from '@/lib/dayjs';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 04-04 Shipping: tracking numbers, platform sync, delivery confirmation (SRS 25–27, pending) */
 export const Route = createFileRoute('/_app/factory/shipping')({
@@ -46,10 +47,11 @@ export const Route = createFileRoute('/_app/factory/shipping')({
 type ShipTab = 'wait' | 'shipped' | 'done' | 'short' | 'all';
 
 function tabOf(o: MockOrder): ShipTab | null {
-  if (o.status === 'factory_accepted') return 'wait';
-  if (o.status === 'shipped') return 'shipped';
+  if (o.status === 'in_production' || o.status === 'ready_to_ship') return 'wait';
+  // Shipped short is derived from the shipped quantities, not a status (Q6)
+  if ((o.status === 'in_transit' || o.status === 'delivered') && isShortShipped(o)) return 'short';
+  if (o.status === 'in_transit') return 'shipped';
   if (o.status === 'delivered') return 'done';
-  if (o.status === 'partially_shipped') return 'short';
   return null;
 }
 
@@ -69,6 +71,12 @@ function ShippingPage() {
   const [tracking, setTracking] = useState<MockOrder | null>(null);
   const [short, setShort] = useState<MockOrder | null>(null);
   const [delivered, setDelivered] = useState<MockOrder | null>(null);
+
+  const handlers: ShipHandlers = {
+    onTracking: setTracking,
+    onShort: setShort,
+    onDelivered: setDelivered,
+  };
 
   const shippable = db.orders.filter((o) => tabOf(o) !== null);
   const count = (t: ShipTab) => shippable.filter((o) => tabOf(o) === t).length;
@@ -126,7 +134,7 @@ function ShippingPage() {
               ))}
             </Tabs.List>
           </Tabs>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             minHeight={200}
@@ -138,6 +146,7 @@ function ShippingPage() {
             onPageChange={setPage}
             paginationText={({ from, to, totalRecords }) => `${from}–${to} จาก ${totalRecords}`}
             noRecordsText="ไม่มีรายการ"
+            renderMobileCard={(r) => <ShipCard order={r} {...handlers} />}
             columns={[
               {
                 accessor: 'orderNumber',
@@ -170,12 +179,7 @@ function ShippingPage() {
               {
                 accessor: 'trackingSource',
                 title: 'ที่มา',
-                render: (r) => {
-                  if (r.trackingSource === 'api')
-                    return <StatusBadge color="blue">API ขนส่ง</StatusBadge>;
-                  if (r.trackingSource === 'manual') return <StatusBadge>คีย์เอง</StatusBadge>;
-                  return '—';
-                },
+                render: (r) => (r.trackingSource ? <TrackingSource order={r} /> : '—'),
               },
               {
                 accessor: 'sync',
@@ -193,26 +197,7 @@ function ShippingPage() {
                 accessor: 'action',
                 title: '',
                 textAlign: 'right',
-                render: (r) => {
-                  if (r.status === 'factory_accepted')
-                    return (
-                      <Button size="compact-xs" variant="default" onClick={() => setTracking(r)}>
-                        บันทึก Tracking
-                      </Button>
-                    );
-                  if (r.status === 'shipped')
-                    return (
-                      <Group gap={4} justify="flex-end" wrap="nowrap">
-                        <Button size="compact-xs" variant="default" onClick={() => setShort(r)}>
-                          ส่งไม่ครบ
-                        </Button>
-                        <Button size="compact-xs" variant="default" onClick={() => setDelivered(r)}>
-                          ยืนยันส่งสำเร็จ
-                        </Button>
-                      </Group>
-                    );
-                  return null;
-                },
+                render: (r) => <ShipActions order={r} {...handlers} />,
               },
             ]}
           />
@@ -370,7 +355,7 @@ function ShortShipmentModal({ order, onClose }: { order: MockOrder; onClose: () 
         ข้อ 26 ยังไม่ Sign off · ส่วนที่เหลือจะส่งรอบหน้าหรือคืนเงิน รอยืนยัน (Q10)
       </Alert>
       <OrderHeader order={order} />
-      <Table withTableBorder>
+      <ResponsiveTable withTableBorder>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>สินค้า</Table.Th>
@@ -402,7 +387,7 @@ function ShortShipmentModal({ order, onClose }: { order: MockOrder; onClose: () 
             );
           })}
         </Table.Tbody>
-      </Table>
+      </ResponsiveTable>
       <Radio.Group label="ส่วนที่ขาด" defaultValue="next">
         <Stack gap="xs" mt="xs">
           <Radio value="next" label="ส่งในรอบถัดไป (สร้าง Order ส่งเพิ่มอัตโนมัติ)" />
@@ -412,5 +397,82 @@ function ShortShipmentModal({ order, onClose }: { order: MockOrder; onClose: () 
       </Radio.Group>
       <Textarea label="สาเหตุ" placeholder="เช่น ผลิตไม่ทัน สินค้าเสียหาย" />
     </ConfirmModal>
+  );
+}
+
+interface ShipHandlers {
+  onTracking: (o: MockOrder) => void;
+  onShort: (o: MockOrder) => void;
+  onDelivered: (o: MockOrder) => void;
+}
+
+function TrackingSource({ order }: { order: MockOrder }) {
+  if (order.trackingSource === 'api') return <StatusBadge color="blue">API ขนส่ง</StatusBadge>;
+  if (order.trackingSource === 'manual') return <StatusBadge>คีย์เอง</StatusBadge>;
+  return null;
+}
+
+/** Next step for the order: key in tracking, or report short / delivered */
+function ShipActions({
+  order,
+  onTracking,
+  onShort,
+  onDelivered,
+}: { order: MockOrder } & ShipHandlers) {
+  if (order.status === 'in_production' || order.status === 'ready_to_ship')
+    return (
+      <Button size="compact-xs" variant="default" onClick={() => onTracking(order)}>
+        บันทึก Tracking
+      </Button>
+    );
+  if (order.status === 'in_transit')
+    return (
+      <Group gap={4} justify="flex-end" wrap="nowrap">
+        <Button size="compact-xs" variant="default" onClick={() => onShort(order)}>
+          ส่งไม่ครบ
+        </Button>
+        <Button size="compact-xs" variant="default" onClick={() => onDelivered(order)}>
+          ยืนยันส่งสำเร็จ
+        </Button>
+      </Group>
+    );
+  return null;
+}
+
+/** Compact mobile card: number + status · customer + carrier · tracking, source and sync · actions */
+function ShipCard({ order, ...handlers }: { order: MockOrder } & ShipHandlers) {
+  const sync = SYNC[order.sync];
+  return (
+    <Stack gap={4}>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <AnchorLink to="/orders/$orderId" params={{ orderId: order.orderNumber }} fw={600}>
+          {order.orderNumber}
+        </AnchorLink>
+        <OrderStatusBadge status={order.status} />
+      </Group>
+      <Text size="sm" truncate>
+        {order.customerName}
+        <Text span size="xs" c="dimmed">
+          {' · '}
+          {carrierName(order.carrierId)}
+        </Text>
+      </Text>
+      <Group gap={6} wrap="wrap">
+        {order.tracking ? (
+          <Text ff="monospace" size="sm" fw={600}>
+            {order.tracking}
+          </Text>
+        ) : (
+          <Text size="xs" c="dimmed">
+            ยังไม่มี Tracking
+          </Text>
+        )}
+        <TrackingSource order={order} />
+        {order.sync !== 'none' && <StatusBadge color={sync.color}>{sync.label}</StatusBadge>}
+      </Group>
+      <Group justify="flex-end">
+        <ShipActions order={order} {...handlers} />
+      </Group>
+    </Stack>
   );
 }

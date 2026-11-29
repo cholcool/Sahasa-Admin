@@ -1,17 +1,18 @@
 import { Paper, Stepper } from '@mantine/core';
 import { ORDER_STATUS_LABEL_TH, type OrderStatus } from '@sahasa/shared';
 
-/** The 5 main steps of an order (SRS 9). Cancelled / partial statuses are shown as badges instead. */
+/** The 6 main steps of an order (Q6). Cancelled / shipped-short are shown as badges instead. */
 const STEPS: OrderStatus[] = [
-  'pending_review',
-  'confirmed',
-  'factory_accepted',
-  'shipped',
+  'received',
+  'awaiting_confirm',
+  'in_production',
+  'ready_to_ship',
+  'in_transit',
   'delivered',
 ];
 
 export function OrderStatusStepper({ status }: { status: OrderStatus }) {
-  const index = STEPS.indexOf(status === 'partially_shipped' ? 'shipped' : status);
+  const index = STEPS.indexOf(status);
   return (
     <Paper withBorder radius="lg" p="md">
       <Stepper active={Math.max(index, 0)} size="sm">

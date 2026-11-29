@@ -4,6 +4,7 @@ import { KeyValue } from '@/components/ui/KeyValue';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 08-09 Import legacy data from AppSheet (SRS 58) */
 export const Route = createFileRoute('/_app/master/import')({
@@ -44,37 +45,35 @@ function ImportLegacyPage() {
       <Grid>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <SectionCard title="จับคู่คอลัมน์ · Orders_AppSheet.xlsx">
-            <Table.ScrollContainer minWidth={520}>
-              <Table>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>คอลัมน์ใน AppSheet</Table.Th>
-                    <Table.Th>ตัวอย่าง</Table.Th>
-                    <Table.Th>ฟิลด์ในระบบ</Table.Th>
+            <ResponsiveTable minWidth={520}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>คอลัมน์ใน AppSheet</Table.Th>
+                  <Table.Th>ตัวอย่าง</Table.Th>
+                  <Table.Th>ฟิลด์ในระบบ</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {COLUMNS.map((c) => (
+                  <Table.Tr key={c.source}>
+                    <Table.Td fw={700}>{c.source}</Table.Td>
+                    <Table.Td>
+                      <Text ff="monospace" size="sm">
+                        {c.sample}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Select
+                        size="xs"
+                        data={TARGET_FIELDS}
+                        defaultValue={c.target}
+                        aria-label={`ฟิลด์ของ ${c.source}`}
+                      />
+                    </Table.Td>
                   </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {COLUMNS.map((c) => (
-                    <Table.Tr key={c.source}>
-                      <Table.Td fw={700}>{c.source}</Table.Td>
-                      <Table.Td>
-                        <Text ff="monospace" size="sm">
-                          {c.sample}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Select
-                          size="xs"
-                          data={TARGET_FIELDS}
-                          defaultValue={c.target}
-                          aria-label={`ฟิลด์ของ ${c.source}`}
-                        />
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                ))}
+              </Table.Tbody>
+            </ResponsiveTable>
           </SectionCard>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>

@@ -46,8 +46,8 @@ const totalOf = (lines: MockOrderLine[], shippingFee: number) =>
 export function confirmOrders(orderNumbers: string[]) {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
-      if (o.status !== 'pending_review') return;
-      o.status = 'confirmed';
+      if (o.status !== 'received') return;
+      o.status = 'awaiting_confirm';
       o.revenue = { state: 'wait', at: nowThai() };
       log(o, 'confirmed', `${CURRENT_USER} ยืนยัน Order · เข้าคิวโรงงาน`);
     }),
@@ -85,8 +85,8 @@ export function confirmPayment(orderNumber: string, method: PaymentMethod, amoun
 export function acceptOrders(orderNumbers: string[]) {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
-      if (o.status !== 'confirmed') return;
-      o.status = 'factory_accepted';
+      if (o.status !== 'awaiting_confirm') return;
+      o.status = 'in_production';
       o.delivery = 'waiting';
       o.acceptedAt = nowThai();
       if (isMarketplace(o.channel)) o.sync = 'waiting';
@@ -101,7 +101,7 @@ export function recordTracking(orderNumber: string, carrierId: CarrierId, tracki
       o.carrierId = carrierId;
       o.tracking = tracking;
       o.trackingSource = 'manual';
-      o.status = 'shipped';
+      o.status = 'in_transit';
       o.delivery = 'in_transit';
       o.shippedAt = nowThai();
       o.sync = isMarketplace(o.channel) ? 'ok' : 'none';
@@ -132,10 +132,8 @@ export function recordShortShipment(orderNumber: string, sent: Record<string, nu
         l.shippedQty = Math.max(0, Math.min(l.qty, qty));
         if (l.shippedQty < l.qty) short.push(`${l.name} ขาด ${l.qty - l.shippedQty}`);
       }
-      if (short.length > 0) {
-        o.status = 'partially_shipped';
-        log(o, 'short', `ส่งไม่ครบ ${short.join(', ')}`);
-      }
+      // Status stays as is: "shipped short" is derived from shippedQty (isShortShipped)
+      if (short.length > 0) log(o, 'short', `ส่งไม่ครบ ${short.join(', ')}`);
     }),
   );
 }
@@ -144,6 +142,8 @@ export function markPrinted(orderNumbers: string[], doc: 'pickList' | 'label') {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
       o.printed[doc] += 1;
+      // Q6 "คีย์ข้อมูลส่ง": the shipping label is ready, waiting for the carrier
+      if (doc === 'label' && o.status === 'in_production') o.status = 'ready_to_ship';
     }),
   );
 }
@@ -197,7 +197,7 @@ export function createOrder(input: OrderInput): string {
       payment: input.paid ? 'paid' : 'awaiting',
       paidAt: input.paid ? at : undefined,
       carrierId: input.carrierId,
-      status: 'pending_review',
+      status: 'received',
       delivery: 'none',
       sync: 'none',
       insertedAfterCutoff: input.insertedAfterCutoff || undefined,
@@ -257,12 +257,13 @@ export function updateOrder(orderNumber: string, edit: OrderEdit) {
         productIds: o.lines.map((l) => l.productId),
       }).fee;
       o.total = totalOf(o.lines, o.shippingFee);
-      if (o.status === 'factory_accepted') o.editedAfterAccept = true;
+      const accepted = o.status === 'in_production';
+      if (accepted) o.editedAfterAccept = true;
       if (changes.length > 0) {
         log(
           o,
           'edited',
-          `${CURRENT_USER} แก้ไข ${changes.join(', ')}${o.status === 'factory_accepted' ? ' (หลังโรงงานรับ)' : ''}`,
+          `${CURRENT_USER} แก้ไข ${changes.join(', ')}${accepted ? ' (หลังโรงงานรับ)' : ''}`,
         );
       }
     }),

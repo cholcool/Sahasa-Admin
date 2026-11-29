@@ -18,6 +18,7 @@ import { carrierName, roundText } from '@/features/mock/selectors';
 import type { MockOrder } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { formatThaiDate } from '@/lib/dayjs';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 interface ModalProps {
   opened: boolean;
@@ -48,7 +49,7 @@ export function EditedAfterAcceptModal({
               {carrierName(order.carrierId)}
             </Text>
           </Text>
-          <Table withTableBorder>
+          <ResponsiveTable withTableBorder>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>เวลา</Table.Th>
@@ -63,7 +64,7 @@ export function EditedAfterAcceptModal({
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </ResponsiveTable>
           <Alert color="orange" variant="light">
             ยอดผลิตรอบ {roundText(order.roundDate)} ปรับตามแล้ว · กรุณาพิมพ์ใบจัดสินค้าใหม่
           </Alert>
@@ -124,7 +125,7 @@ export function PrintPreviewModal({
                   <br />
                   ขนส่ง: {carrierName(sample.carrierId, true)}
                 </Text>
-                <Table withTableBorder withColumnBorders>
+                <ResponsiveTable withTableBorder withColumnBorders>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>สินค้า</Table.Th>
@@ -141,7 +142,7 @@ export function PrintPreviewModal({
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
-                </Table>
+                </ResponsiveTable>
                 <Text size="sm" mt="md">
                   ผู้จัด ..................{' '}
                   <span style={{ float: 'right' }}>ผู้ตรวจ ..................</span>

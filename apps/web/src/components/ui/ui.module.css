@@ -105,3 +105,161 @@ a.barRow {
   display: none;
   appearance: none;
 }
+
+/* ── Mobile record cards (ResponsiveDataTable) ── */
+.recordCard {
+  border-left-width: 1px;
+
+  &[data-accent] {
+    border-left-width: 4px;
+  }
+}
+
+.recordTitle {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.recordField {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.recordLabel {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+
+.recordValue {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.recordActions {
+  padding-top: 6px;
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* ── Mobile stacked table (ResponsiveTable): every row becomes a card ── */
+.stackTable {
+  display: block;
+  border: 0 !important;
+  background: transparent;
+
+  & thead {
+    display: none;
+  }
+
+  & tbody,
+  & tfoot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+  }
+
+  & tfoot {
+    margin-top: var(--mantine-spacing-xs);
+  }
+
+  & tr {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--mantine-color-default-border) !important;
+    border-radius: var(--mantine-radius-md);
+    background: var(--mantine-color-body);
+  }
+
+  & tfoot tr {
+    background: var(--mantine-color-default-hover);
+  }
+
+  & td,
+  & th {
+    display: flex;
+    gap: var(--mantine-spacing-sm);
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: right !important;
+    overflow-wrap: anywhere;
+  }
+
+  & td::before,
+  & th::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 45%;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 400;
+    text-align: left;
+  }
+
+  & td[data-label=''],
+  & th[data-label=''] {
+    justify-content: flex-end;
+  }
+
+  & td[data-label='']::before,
+  & th[data-label='']::before,
+  & [data-first]::before {
+    display: none;
+  }
+
+  & [data-first] {
+    justify-content: flex-start;
+    font-weight: 600;
+    text-align: left !important;
+  }
+
+  /* Keep values flush right even when the page centers them (e.g. mx="auto") */
+  & td:not([data-first]) > :last-child {
+    margin-right: 0 !important;
+  }
+
+  /* A row with one full-width cell is a group heading, not a card */
+  & tr:has(> td:only-child) {
+    padding: 8px 2px 0;
+    border: 0 !important;
+    background: transparent;
+  }
+
+  & td:only-child {
+    justify-content: flex-start;
+    font-weight: 700;
+    text-align: left !important;
+    background: transparent !important;
+  }
+}
+
+/* Whole-card link on dashboards (DrillCard) */
+.drillLink {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--mantine-radius-lg);
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.drillCard {
+  &[data-muted] {
+    opacity: 0.6;
+  }
+}
+
+.recordCustom {
+  flex: 1;
+  min-width: 0;
+}

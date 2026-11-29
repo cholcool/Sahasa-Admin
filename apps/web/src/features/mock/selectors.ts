@@ -21,11 +21,11 @@ export function itemsText(order: MockOrder, products: MockProduct[]): string {
 export function statusCounts(orders: MockOrder[]): Record<OrderStatus | 'all', number> {
   const counts: Record<OrderStatus | 'all', number> = {
     all: 0,
-    pending_review: 0,
-    confirmed: 0,
-    factory_accepted: 0,
-    partially_shipped: 0,
-    shipped: 0,
+    received: 0,
+    awaiting_confirm: 0,
+    in_production: 0,
+    ready_to_ship: 0,
+    in_transit: 0,
     delivered: 0,
     cancelled: 0,
   };
@@ -68,10 +68,18 @@ export function productQty(orders: MockOrder[]): Record<string, number> {
 
 export const isActive = (o: MockOrder) => o.status !== 'cancelled';
 
+/**
+ * "Shipped short" is not an order status (Q6): it is derived from the shipped quantities,
+ * like the real system derives it from shipment_items.
+ */
+export function isShortShipped(o: MockOrder): boolean {
+  return o.lines.some((l) => l.shippedQty !== undefined && l.shippedQty < l.qty);
+}
+
 /** Orders in the factory for a round: confirmed or later, not cancelled */
 export function roundOrders(db: MockDb, roundDate: string): MockOrder[] {
   return db.orders.filter(
-    (o) => o.roundDate === roundDate && o.status !== 'cancelled' && o.status !== 'pending_review',
+    (o) => o.roundDate === roundDate && o.status !== 'cancelled' && o.status !== 'received',
   );
 }
 
@@ -112,9 +120,7 @@ export function documentFor(db: MockDb, orderNumber: string) {
 export function ordersAwaitingDocument(db: MockDb): MockOrder[] {
   const issued = new Set(db.documents.map((d) => d.orderNumber));
   return db.orders.filter(
-    (o) =>
-      ['shipped', 'delivered', 'partially_shipped'].includes(o.status) &&
-      !issued.has(o.orderNumber),
+    (o) => ['in_transit', 'delivered'].includes(o.status) && !issued.has(o.orderNumber),
   );
 }
 
@@ -151,7 +157,7 @@ export function stockOnHand(db: MockDb, productId: string, until?: string): numb
 /** Quantity booked by orders that have not shipped yet */
 export function stockReserved(db: MockDb, productId: string): number {
   return db.orders
-    .filter((o) => ['confirmed', 'factory_accepted'].includes(o.status))
+    .filter((o) => ['awaiting_confirm', 'in_production', 'ready_to_ship'].includes(o.status))
     .reduce(
       (s, o) => s + o.lines.filter((l) => l.productId === productId).reduce((q, l) => q + l.qty, 0),
       0,

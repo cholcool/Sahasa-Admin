@@ -24,6 +24,7 @@ import type { MockDb, MockOrder } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { dayjs, formatThaiDate } from '@/lib/dayjs';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 10-04 Notification center (SRS 63) */
 export const Route = createFileRoute('/_app/users/notifications')({
@@ -255,38 +256,36 @@ function NotificationsPage() {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 4 }}>
           <SectionCard title="ใครได้รับแจ้งเตือน">
-            <Table.ScrollContainer minWidth={300}>
-              <Table>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>ประเภท</Table.Th>
-                    <Table.Th ta="center">Admin</Table.Th>
-                    <Table.Th ta="center">โรงงาน</Table.Th>
-                    <Table.Th ta="center">บัญชี</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {RECIPIENTS.map((r) => (
-                    <Table.Tr key={r.type}>
-                      <Table.Td>
-                        <Text size="sm">{r.type}</Text>
+            <ResponsiveTable minWidth={300}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>ประเภท</Table.Th>
+                  <Table.Th ta="center">Admin</Table.Th>
+                  <Table.Th ta="center">โรงงาน</Table.Th>
+                  <Table.Th ta="center">บัญชี</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {RECIPIENTS.map((r) => (
+                  <Table.Tr key={r.type}>
+                    <Table.Td>
+                      <Text size="sm">{r.type}</Text>
+                    </Table.Td>
+                    {(['admin', 'factory', 'acc'] as const).map((k) => (
+                      <Table.Td key={k}>
+                        <Switch
+                          size="xs"
+                          mx="auto"
+                          w="fit-content"
+                          defaultChecked={r[k]}
+                          aria-label={`${r.type} · ${k}`}
+                        />
                       </Table.Td>
-                      {(['admin', 'factory', 'acc'] as const).map((k) => (
-                        <Table.Td key={k}>
-                          <Switch
-                            size="xs"
-                            mx="auto"
-                            w="fit-content"
-                            defaultChecked={r[k]}
-                            aria-label={`${r.type} · ${k}`}
-                          />
-                        </Table.Td>
-                      ))}
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+                    ))}
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </ResponsiveTable>
           </SectionCard>
         </Grid.Col>
       </Grid>

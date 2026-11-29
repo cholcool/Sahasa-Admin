@@ -1,7 +1,7 @@
 import { Paper, Stack, Text } from '@mantine/core';
 import type { Channel } from '@sahasa/shared';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useMockDb } from '@/features/mock/store';
@@ -86,7 +86,7 @@ function ReconcileReportPage() {
         }
       />
       <Paper withBorder radius="lg" p="md">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           minHeight={160}

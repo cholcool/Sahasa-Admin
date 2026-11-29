@@ -1,13 +1,13 @@
 import { Alert, SimpleGrid, Stack, Text } from '@mantine/core';
-import { CHANNELS, type OrderStatus } from '@sahasa/shared';
+import { CHANNELS } from '@sahasa/shared';
 import { createFileRoute, linkOptions } from '@tanstack/react-router';
 import { AlertItem } from '@/components/ui/AlertItem';
 import { BarList } from '@/components/ui/BarList';
 import { SectionCard } from '@/components/ui/SectionCard';
-import { StatGrid } from '@/components/ui/StatCard';
 import { RoleViewSwitch } from '@/features/dashboard/components/RoleViewSwitch';
-import { countByChannel, nextCutoff, roundOrders, statusCounts } from '@/features/mock/selectors';
+import { countByChannel, nextCutoff, roundOrders } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
+import { OrderStatusStats } from '@/features/orders/components/OrderStatusStats';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ordersByChannelOnDateSearch } from '@/features/orders/links';
 import { formatThaiDate, todayIso } from '@/lib/dayjs';
@@ -17,30 +17,10 @@ export const Route = createFileRoute('/_app/')({
   component: AdminDashboardPage,
 });
 
-const STATUS_STATS: { status: OrderStatus; color: string }[] = [
-  { status: 'pending_review', color: 'orange' },
-  { status: 'confirmed', color: 'blue' },
-  { status: 'factory_accepted', color: 'gray' },
-  { status: 'shipped', color: 'blue' },
-  { status: 'delivered', color: 'green' },
-  { status: 'cancelled', color: 'brand' },
-];
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending_review: 'รอตรวจสอบ',
-  confirmed: 'ยืนยันแล้ว',
-  factory_accepted: 'โรงงานรับแล้ว',
-  partially_shipped: 'ส่งไม่ครบ',
-  shipped: 'จัดส่งแล้ว',
-  delivered: 'จัดส่งสำเร็จ',
-  cancelled: 'ยกเลิก',
-};
-
 function AdminDashboardPage() {
   const db = useMockDb();
   const today = todayIso();
   const cutoff = nextCutoff();
-  const counts = statusCounts(db.orders);
   const todayOrders = db.orders.filter((o) => o.orderDate === today);
   const perChannel = countByChannel(todayOrders);
 
@@ -68,14 +48,7 @@ function AdminDashboardPage() {
         รอบตัดถัดไป: {cutoff.isToday ? 'วันนี้' : formatThaiDate(cutoff.roundDate, 'D MMM')} 12:00 น. ·
         Order ในรอบนี้ {roundOrders(db, cutoff.roundDate).length} รายการ · เหลือเวลา {cutoff.left}
       </Alert>
-      <StatGrid
-        items={STATUS_STATS.map((s) => ({
-          label: STATUS_LABEL[s.status],
-          value: counts[s.status],
-          color: s.color,
-          link: linkOptions({ to: '/orders', search: { status: s.status } }),
-        }))}
-      />
+      <OrderStatusStats orders={db.orders} />
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <SectionCard
           title="Order ตามช่องทางการขาย (วันนี้)"

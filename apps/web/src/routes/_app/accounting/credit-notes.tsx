@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -43,7 +43,7 @@ function CreditNotesPage() {
         </Alert>
       ))}
       <Paper withBorder radius="lg" p="md">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           minHeight={160}

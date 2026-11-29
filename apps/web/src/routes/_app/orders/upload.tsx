@@ -1,7 +1,7 @@
 import { Button, Grid, Group, Paper, Stack, Stepper, Tabs, Text } from '@mantine/core';
 import { IconDownload, IconFileSpreadsheet } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -115,7 +115,7 @@ function UploadOrdersPage() {
                   <Tabs.Tab value="dup">ซ้ำ ({count('dup')})</Tabs.Tab>
                 </Tabs.List>
               </Tabs>
-              <DataTable
+              <ResponsiveDataTable
                 withTableBorder
                 borderRadius="md"
                 records={rows}

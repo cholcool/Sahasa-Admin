@@ -1,7 +1,7 @@
 import { Stack, Table, Text } from '@mantine/core';
 import type { OrderStatus } from '@sahasa/shared';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { AnchorLink } from '@/components/ui/links';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -9,34 +9,46 @@ import { StatGrid } from '@/components/ui/StatCard';
 import { nowThai } from '@/features/mock/actions';
 import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
-import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
+import {
+  ORDER_STATUS_COLOR,
+  OrderStatusBadge,
+} from '@/features/orders/components/OrderStatusBadge';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ReportFilters, useReportFilter } from '@/features/reports/components/ReportFilters';
 import { applyReportFilter } from '@/features/reports/report-filter';
 import { dayjs } from '@/lib/dayjs';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 06-02 Pending orders by status and age (SRS 36) */
 export const Route = createFileRoute('/_app/reports/pending')({
   component: PendingReportPage,
 });
 
-const PENDING: OrderStatus[] = ['pending_review', 'confirmed', 'factory_accepted', 'shipped'];
+const PENDING: OrderStatus[] = [
+  'received',
+  'awaiting_confirm',
+  'in_production',
+  'ready_to_ship',
+  'in_transit',
+];
 
 /** When the order entered its current status */
 function since(o: MockOrder): string {
-  if (o.status === 'shipped') return o.shippedAt ?? o.orderedAt;
-  if (o.status === 'factory_accepted') return o.acceptedAt ?? o.orderedAt;
-  if (o.status === 'confirmed') {
+  if (o.status === 'in_transit') return o.shippedAt ?? o.orderedAt;
+  if (o.status === 'in_production' || o.status === 'ready_to_ship')
+    return o.acceptedAt ?? o.orderedAt;
+  if (o.status === 'awaiting_confirm') {
     return o.history.filter((h) => h.type === 'confirmed').at(-1)?.at ?? o.orderedAt;
   }
   return o.orderedAt;
 }
 
 function owner(o: MockOrder): string {
-  if (o.status === 'pending_review')
+  if (o.status === 'received')
     return o.createdBy.startsWith('ระบบ') ? 'Sales (ตรวจ Order Platform)' : o.createdBy;
-  if (o.status === 'confirmed') return 'โรงงาน (รอรับ)';
-  if (o.status === 'factory_accepted') return 'โรงงาน (รอส่ง)';
+  if (o.status === 'awaiting_confirm') return 'โรงงาน (รอรับ)';
+  if (o.status === 'in_production') return 'โรงงาน (กำลังผลิต)';
+  if (o.status === 'ready_to_ship') return 'โรงงาน (รอขนส่งรับ)';
   return 'รอสถานะจากขนส่ง';
 }
 
@@ -87,48 +99,55 @@ function PendingReportPage() {
       />
       <StatGrid
         items={[
-          { label: 'รอตรวจสอบ', value: count('pending_review'), color: 'orange' },
-          { label: 'ยืนยันแล้ว (รอโรงงาน)', value: count('confirmed'), color: 'blue' },
-          { label: 'โรงงานรับแล้ว (รอส่ง)', value: count('factory_accepted'), color: 'gray' },
-          { label: 'จัดส่งแล้ว (รอสำเร็จ)', value: count('shipped'), color: 'blue' },
+          { label: 'รับออเดอร์', value: count('received'), color: ORDER_STATUS_COLOR.received },
+          {
+            label: 'รอยืนยัน (รอโรงงาน)',
+            value: count('awaiting_confirm'),
+            color: ORDER_STATUS_COLOR.awaiting_confirm,
+          },
+          { label: 'ผลิต', value: count('in_production'), color: ORDER_STATUS_COLOR.in_production },
+          {
+            label: 'คีย์ข้อมูลส่ง',
+            value: count('ready_to_ship'),
+            color: ORDER_STATUS_COLOR.ready_to_ship,
+          },
+          { label: 'ระหว่างจัดส่ง', value: count('in_transit'), color: ORDER_STATUS_COLOR.in_transit },
         ]}
       />
       <SectionCard title="อายุงานตามสถานะ">
-        <Table.ScrollContainer minWidth={480}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>สถานะ</Table.Th>
-                <Table.Th ta="right">&lt; 1 วัน</Table.Th>
-                <Table.Th ta="right">1–2 วัน</Table.Th>
-                <Table.Th ta="right">&gt; 2 วัน</Table.Th>
-                <Table.Th ta="right">รวม</Table.Th>
+        <ResponsiveTable minWidth={480}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>สถานะ</Table.Th>
+              <Table.Th ta="right">&lt; 1 วัน</Table.Th>
+              <Table.Th ta="right">1–2 วัน</Table.Th>
+              <Table.Th ta="right">&gt; 2 วัน</Table.Th>
+              <Table.Th ta="right">รวม</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {aging.map((a) => (
+              <Table.Tr key={a.status}>
+                <Table.Td>
+                  <OrderStatusBadge status={a.status} />
+                </Table.Td>
+                <Table.Td ta="right">{a.lt1}</Table.Td>
+                <Table.Td ta="right">{a.d1to2}</Table.Td>
+                <Table.Td
+                  ta="right"
+                  fw={a.gt2 > 0 ? 700 : undefined}
+                  c={a.gt2 > 0 ? 'brand' : undefined}
+                >
+                  {a.gt2}
+                </Table.Td>
+                <Table.Td ta="right">{a.lt1 + a.d1to2 + a.gt2}</Table.Td>
               </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {aging.map((a) => (
-                <Table.Tr key={a.status}>
-                  <Table.Td>
-                    <OrderStatusBadge status={a.status} />
-                  </Table.Td>
-                  <Table.Td ta="right">{a.lt1}</Table.Td>
-                  <Table.Td ta="right">{a.d1to2}</Table.Td>
-                  <Table.Td
-                    ta="right"
-                    fw={a.gt2 > 0 ? 700 : undefined}
-                    c={a.gt2 > 0 ? 'brand' : undefined}
-                  >
-                    {a.gt2}
-                  </Table.Td>
-                  <Table.Td ta="right">{a.lt1 + a.d1to2 + a.gt2}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+            ))}
+          </Table.Tbody>
+        </ResponsiveTable>
       </SectionCard>
       <SectionCard title="ค้างนานที่สุด">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           minHeight={160}

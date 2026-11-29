@@ -1,7 +1,7 @@
 import { Alert, Button, Group, Paper, SegmentedControl, Select, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -106,7 +106,7 @@ function PrintDocumentsPage() {
               </Button>
             </Group>
           </Group>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             minHeight={200}

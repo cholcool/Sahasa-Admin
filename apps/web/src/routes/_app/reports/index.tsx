@@ -11,6 +11,7 @@ import { ReportFilters, useReportFilter } from '@/features/reports/components/Re
 import { applyReportFilter } from '@/features/reports/report-filter';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 06-01 Sales report (SRS 35) */
 export const Route = createFileRoute('/_app/reports/')({
@@ -124,35 +125,33 @@ function SalesReportPage() {
       </SectionCard>
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <SectionCard title="ตามช่องทาง">
-          <Table.ScrollContainer minWidth={360}>
-            <Table>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>ช่องทาง</Table.Th>
-                  <Table.Th ta="right">Order</Table.Th>
-                  <Table.Th ta="right">ยอดขาย</Table.Th>
-                  <Table.Th ta="right">สัดส่วน</Table.Th>
+          <ResponsiveTable minWidth={360}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>ช่องทาง</Table.Th>
+                <Table.Th ta="right">Order</Table.Th>
+                <Table.Th ta="right">ยอดขาย</Table.Th>
+                <Table.Th ta="right">สัดส่วน</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {byChannel.map((c) => (
+                <Table.Tr key={c.channel}>
+                  <Table.Td>{c.channel}</Table.Td>
+                  <Table.Td ta="right">{formatNumber(c.orders)}</Table.Td>
+                  <Table.Td ta="right">{formatBaht(c.sales)}</Table.Td>
+                  <Table.Td ta="right">
+                    <Text size="xs" c="dimmed">
+                      {totalSales ? Math.round((c.sales / totalSales) * 100) : 0}%
+                    </Text>
+                  </Table.Td>
                 </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {byChannel.map((c) => (
-                  <Table.Tr key={c.channel}>
-                    <Table.Td>{c.channel}</Table.Td>
-                    <Table.Td ta="right">{formatNumber(c.orders)}</Table.Td>
-                    <Table.Td ta="right">{formatBaht(c.sales)}</Table.Td>
-                    <Table.Td ta="right">
-                      <Text size="xs" c="dimmed">
-                        {totalSales ? Math.round((c.sales / totalSales) * 100) : 0}%
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+              ))}
+            </Table.Tbody>
+          </ResponsiveTable>
         </SectionCard>
         <SectionCard title="ตามสินค้า">
-          <Table>
+          <ResponsiveTable>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>สินค้า</Table.Th>
@@ -182,7 +181,7 @@ function SalesReportPage() {
                 <Table.Td ta="right">{formatBaht(totalSales)}</Table.Td>
               </Table.Tr>
             </Table.Tfoot>
-          </Table>
+          </ResponsiveTable>
         </SectionCard>
       </SimpleGrid>
     </Stack>

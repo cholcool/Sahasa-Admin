@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -106,7 +106,7 @@ function StockOnHandPage() {
         })}
       </SimpleGrid>
       <SectionCard title="ตาม Lot">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           records={LOTS}

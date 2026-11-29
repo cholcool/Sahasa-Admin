@@ -15,28 +15,30 @@ export interface StatItem {
   hint?: ReactNode;
 }
 
+/** Compact KPI tile: small label with a status dot, then the figure */
 export function StatCard({ label, value, color, to, link, hint }: StatItem) {
   const body = (
     <Paper
       withBorder
-      p="md"
-      radius="lg"
+      px="sm"
+      py={8}
+      radius="md"
       className={to || link ? classes.statLink : undefined}
       h="100%"
     >
-      <Group gap={8} wrap="nowrap">
+      <Group gap={6} wrap="nowrap">
         {color && (
-          <ColorSwatch color={`var(--mantine-color-${color}-6)`} size={10} withShadow={false} />
+          <ColorSwatch color={`var(--mantine-color-${color}-6)`} size={8} withShadow={false} />
         )}
-        <Text size="sm" c="dimmed">
+        <Text size="xs" c="dimmed" truncate>
           {label}
         </Text>
       </Group>
-      <Text fz={28} fw={600} className={classes.num} mt={4}>
+      <Text fz={20} fw={700} lh={1.3} className={classes.num}>
         {value}
       </Text>
       {hint && (
-        <Text size="xs" c="dimmed">
+        <Text size="xs" c="dimmed" truncate>
           {hint}
         </Text>
       )}
@@ -51,15 +53,24 @@ export function StatCard({ label, value, color, to, link, hint }: StatItem) {
   }
   if (!to) return body;
   return (
-    <UnstyledButton component={Link} to={to} display="block">
+    <UnstyledButton component={Link} to={to} display="block" h="100%">
       {body}
     </UnstyledButton>
   );
 }
 
+/** Columns for n tiles: 2 or 4 tiles stay square on phones, otherwise rows of 3 */
+export function statGridCols(n: number) {
+  return {
+    base: n === 2 || n === 4 ? 2 : 3,
+    sm: Math.min(n, 4),
+    lg: Math.min(n, 7),
+  };
+}
+
 export function StatGrid({ items }: { items: StatItem[] }) {
   return (
-    <SimpleGrid cols={{ base: 2, sm: 3, lg: Math.min(items.length, 6) }} spacing="md">
+    <SimpleGrid cols={statGridCols(items.length)} spacing="xs" verticalSpacing="xs">
       {items.map((s) => (
         <StatCard key={s.label} {...s} />
       ))}

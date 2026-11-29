@@ -1,6 +1,6 @@
 import { Group, Paper, Select, Stack, Text } from '@mantine/core';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useMemo, useState } from 'react';
 import { AnchorLink } from '@/components/ui/links';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -149,7 +149,7 @@ function AuditLogPage() {
               allowDeselect={false}
             />
           </Group>
-          <DataTable
+          <ResponsiveDataTable
             withTableBorder
             borderRadius="md"
             minHeight={200}

@@ -42,6 +42,7 @@ import { downloadText } from '@/lib/csv';
 import { formatThaiDate, todayIso } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** Prototype only: manage the browser-stored mock dataset used by every page */
 export const Route = createFileRoute('/_app/master/mock-data')({
@@ -137,7 +138,7 @@ function MockDataPage() {
             <KeyValue label="สร้างเมื่อ">
               {formatThaiDate(db.generatedAt, 'D MMM BBBB HH:mm')}
             </KeyValue>
-            <Table mt="xs">
+            <ResponsiveTable mt="xs">
               <Table.Tbody>
                 {ORDER_STATUSES.filter((k) => counts[k] > 0).map((k) => (
                   <Table.Tr key={k}>
@@ -148,7 +149,7 @@ function MockDataPage() {
                   </Table.Tr>
                 ))}
               </Table.Tbody>
-            </Table>
+            </ResponsiveTable>
             <Text size="xs" c="dimmed">
               สถานะของแต่ละ Order คิดจากรอบส่งเทียบกับวันนี้ ({formatThaiDate(todayIso())}) ณ ตอนที่สร้างข้อมูล ·
               รอบที่ยังไม่ถึงเป็น &quot;รอตรวจสอบ/ยืนยันแล้ว&quot; รอบที่ผ่านมาแล้วส่วนใหญ่ &quot;จัดส่งสำเร็จ&quot;

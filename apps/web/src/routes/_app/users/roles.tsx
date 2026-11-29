@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { buildGrantMatrix, PERMISSIONS, ROLES, toggleGrant } from '@/features/users/roles';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 10-02 Roles and permission matrix (SRS 61, pending) */
 export const Route = createFileRoute('/_app/users/roles')({
@@ -38,57 +39,55 @@ function RolesPage() {
         </Badge>
       </Alert>
       <Paper withBorder radius="lg" p="md">
-        <Table.ScrollContainer minWidth={720}>
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>สิทธิ์</Table.Th>
-                {ROLES.map((r) => (
-                  <Table.Th key={r} ta="center">
-                    {r}
-                  </Table.Th>
-                ))}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {GROUPS.map((group) => (
-                <Fragment key={group}>
-                  <Table.Tr>
-                    <Table.Td
-                      colSpan={ROLES.length + 1}
-                      fw={700}
-                      bg="var(--mantine-color-default-hover)"
-                    >
-                      {group}
-                    </Table.Td>
-                  </Table.Tr>
-                  {PERMISSIONS.filter((p) => p.group === group).map((p) => (
-                    <Table.Tr key={p.code}>
-                      <Table.Td>
-                        <Text size="sm">{p.label}</Text>
-                        <Text size="xs" c="dimmed" ff="monospace">
-                          {p.code}
-                        </Text>
-                      </Table.Td>
-                      {ROLES.map((role) => (
-                        <Table.Td key={role}>
-                          <Checkbox
-                            mx="auto"
-                            w="fit-content"
-                            checked={matrix[role].has(p.code)}
-                            disabled={role === 'Admin'}
-                            onChange={() => setMatrix((m) => toggleGrant(m, role, p.code))}
-                            aria-label={`${role} · ${p.label}`}
-                          />
-                        </Table.Td>
-                      ))}
-                    </Table.Tr>
-                  ))}
-                </Fragment>
+        <ResponsiveTable minWidth={720} striped highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>สิทธิ์</Table.Th>
+              {ROLES.map((r) => (
+                <Table.Th key={r} ta="center">
+                  {r}
+                </Table.Th>
               ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {GROUPS.map((group) => (
+              <Fragment key={group}>
+                <Table.Tr>
+                  <Table.Td
+                    colSpan={ROLES.length + 1}
+                    fw={700}
+                    bg="var(--mantine-color-default-hover)"
+                  >
+                    {group}
+                  </Table.Td>
+                </Table.Tr>
+                {PERMISSIONS.filter((p) => p.group === group).map((p) => (
+                  <Table.Tr key={p.code}>
+                    <Table.Td>
+                      <Text size="sm">{p.label}</Text>
+                      <Text size="xs" c="dimmed" ff="monospace">
+                        {p.code}
+                      </Text>
+                    </Table.Td>
+                    {ROLES.map((role) => (
+                      <Table.Td key={role}>
+                        <Checkbox
+                          mx="auto"
+                          w="fit-content"
+                          checked={matrix[role].has(p.code)}
+                          disabled={role === 'Admin'}
+                          onChange={() => setMatrix((m) => toggleGrant(m, role, p.code))}
+                          aria-label={`${role} · ${p.label}`}
+                        />
+                      </Table.Td>
+                    ))}
+                  </Table.Tr>
+                ))}
+              </Fragment>
+            ))}
+          </Table.Tbody>
+        </ResponsiveTable>
         <Text size="xs" c="dimmed" mt="xs">
           Admin มีทุกสิทธิ์และแก้ไขไม่ได้ · ตารางนี้เลื่อนแนวนอนได้บนมือถือ
         </Text>

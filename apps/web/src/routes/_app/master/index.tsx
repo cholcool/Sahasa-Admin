@@ -12,7 +12,7 @@ import {
 } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { DataTable } from 'mantine-datatable';
+import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -69,7 +69,7 @@ function ProductsPage() {
         ระบบจะใช้ราคาใหม่กับ Order ที่สร้างหรือแก้ไขหลังจากนี้
       </Alert>
       <Paper withBorder radius="lg" p="md">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           records={db.products}
@@ -117,7 +117,7 @@ function ProductsPage() {
       </Paper>
 
       <SectionCard title="ราคาตามเงื่อนไข">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           records={db.priceRules}
@@ -157,7 +157,7 @@ function ProductsPage() {
       </SectionCard>
 
       <SectionCard title="ค่าขนส่งเรียกเก็บ">
-        <DataTable
+        <ResponsiveDataTable
           withTableBorder
           borderRadius="md"
           records={db.shippingRules}

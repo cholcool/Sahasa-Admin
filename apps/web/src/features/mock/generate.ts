@@ -43,7 +43,7 @@ import type {
   PlatformName,
 } from './types';
 
-export const MOCK_DB_VERSION = 2;
+export const MOCK_DB_VERSION = 3;
 
 export const DEFAULT_SETTINGS: MockSettings = {
   seed: 20261101,
@@ -211,22 +211,25 @@ function orderHour(rng: Rng, channel: Channel): number {
 
 /** Status of an order whose ship round is `d` days from today */
 function pickStatus(rng: Rng, d: number): OrderStatus {
-  if (d > 0) return rng.chance(0.45) ? 'pending_review' : 'confirmed';
+  if (d > 0) return rng.chance(0.45) ? 'received' : 'awaiting_confirm';
   if (d === 0)
-    return rng.weighted(['pending_review', 'confirmed', 'factory_accepted'] as const, [10, 40, 50]);
+    return rng.weighted(
+      ['received', 'awaiting_confirm', 'in_production', 'ready_to_ship'] as const,
+      [10, 40, 35, 15],
+    );
   if (d === -1)
-    return rng.weighted(['factory_accepted', 'shipped', 'delivered'] as const, [10, 75, 15]);
-  if (d === -2) return rng.weighted(['shipped', 'delivered'] as const, [45, 55]);
-  return rng.weighted(['delivered', 'shipped', 'partially_shipped'] as const, [95, 3, 2]);
+    return rng.weighted(['in_production', 'in_transit', 'delivered'] as const, [10, 75, 15]);
+  if (d === -2) return rng.weighted(['in_transit', 'delivered'] as const, [45, 55]);
+  return rng.weighted(['delivered', 'in_transit'] as const, [95, 5]);
 }
 
 const STATUS_RANK: Record<OrderStatus, number> = {
-  pending_review: 0,
-  confirmed: 1,
-  factory_accepted: 2,
-  partially_shipped: 3,
-  shipped: 3,
-  delivered: 4,
+  received: 0,
+  awaiting_confirm: 1,
+  in_production: 2,
+  ready_to_ship: 3,
+  in_transit: 4,
+  delivered: 5,
   cancelled: -1,
 };
 
@@ -294,9 +297,9 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   const cancelled = rng.chance(0.03);
   // Cancelled orders stop before shipping: pick the stage they reached first
   let status: OrderStatus = cancelled
-    ? rng.weighted(['pending_review', 'confirmed', 'factory_accepted'] as const, [50, 35, 15])
+    ? rng.weighted(['received', 'awaiting_confirm', 'in_production'] as const, [50, 35, 15])
     : pickStatus(rng, d);
-  if (cancelled && d > 0 && status === 'factory_accepted') status = 'confirmed';
+  if (cancelled && d > 0 && status === 'in_production') status = 'awaiting_confirm';
 
   const seller = rng.pick(sales);
   const createdBy = marketplace ? `ระบบ (${PLATFORM_OF[channel] ?? channel})` : seller.username;
@@ -326,7 +329,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   let payment: MockOrder['payment'] = marketplace ? 'platform' : 'paid';
   let paidAt: string | undefined;
   if (!marketplace) {
-    if (status === 'pending_review' && paymentMethod === 'transfer' && rng.chance(0.6)) {
+    if (status === 'received' && paymentMethod === 'transfer' && rng.chance(0.6)) {
       payment = 'awaiting';
     } else {
       paidAt = addMinutes(orderedAt, paymentMethod === 'cash' ? 1 : rng.int(5, 90));
@@ -367,7 +370,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `${worker.username} รับ Order (โรงงาน)`,
     });
   }
-  if (rank >= 3) {
+  if (rank >= 4) {
     shippedAt = thaiTime(roundDate, rng.int(15, 17), rng.int(0, 59));
     trackingSource = carrier?.hasApi ? 'api' : 'manual';
     tracking = carrier?.hasApi
@@ -380,7 +383,8 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `บันทึก Tracking ${tracking} · จัดส่งแล้ว`,
     });
   }
-  if (status === 'partially_shipped' && lines[0]) {
+  // "Shipped short" is derived from shippedQty, not a status (Q6)
+  if (d <= -3 && status === 'in_transit' && rng.chance(0.4) && lines[0]) {
     const first = lines[0];
     const missing = first.productId === TOFU_ID ? rng.int(1, 3) * 5 : 1;
     first.shippedQty = Math.max(0, first.qty - Math.min(missing, first.qty));
@@ -391,7 +395,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `ส่งไม่ครบ ${first.name} ขาด ${first.qty - first.shippedQty}`,
     });
   }
-  if (rank >= 4) {
+  if (rank >= 5) {
     deliveredAt = thaiTime(addDays(roundDate, rng.int(1, 3)), rng.int(9, 18), rng.int(0, 59));
     if (deliveredAt > thaiTime(today, 23, 59)) deliveredAt = thaiTime(today, 9, rng.int(0, 59));
     history.push({
@@ -417,7 +421,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
     status = 'cancelled';
   }
 
-  const editedAfterAccept = status === 'factory_accepted' && !marketplace && rng.chance(0.15);
+  const editedAfterAccept = status === 'in_production' && !marketplace && rng.chance(0.15);
   if (editedAfterAccept && acceptedAt && lines[0]) {
     const old = lines[0].qty;
     lines[0].qty += lines[0].productId === TOFU_ID ? 10 : 1;
@@ -433,16 +437,16 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   const delivery: MockOrder['delivery'] =
     status === 'cancelled' || rank <= 1
       ? 'none'
-      : rank === 2
+      : rank <= 3
         ? 'waiting'
-        : rank === 3
+        : rank === 4
           ? 'in_transit'
           : 'delivered';
   const sync: MockOrder['sync'] = !marketplace
     ? 'none'
-    : rank === 2 && status !== 'cancelled'
+    : (rank === 2 || rank === 3) && status !== 'cancelled'
       ? 'waiting'
-      : rank >= 3
+      : rank >= 4
         ? rng.chance(0.015)
           ? 'error'
           : 'ok'
@@ -582,7 +586,7 @@ function generateDocuments(
   // One shipped order cancelled after its invoice — the credit notes page asks to issue one
   const lateCancel = orders.find(
     (o) =>
-      o.status === 'shipped' &&
+      o.status === 'in_transit' &&
       documents.some((d) => d.orderNumber === o.orderNumber) &&
       !creditNotes.some((c) => c.orderNumber === o.orderNumber),
   );
@@ -685,9 +689,7 @@ function generatePlatformLogs(
 }
 
 function generateUnmapped(rng: Rng, orders: MockOrder[]): MockUnmappedSku[] {
-  const pending = orders
-    .filter((o) => o.status === 'pending_review' && o.platformOrderNo)
-    .slice(-3);
+  const pending = orders.filter((o) => o.status === 'received' && o.platformOrderNo).slice(-3);
   return pending.map((o, i) => ({
     id: `UM-${i + 1}`,
     platform: PLATFORM_OF[o.channel] ?? 'Shopee',

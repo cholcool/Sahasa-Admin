@@ -18,6 +18,7 @@ import { lineTotal, orderTotals } from '@/features/orders/order-math';
 import { formatThaiDate } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
 import { notifyDone } from '@/lib/notify';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 03-04 Order detail (SRS 8, 9, 15) */
 export const Route = createFileRoute('/_app/orders/$orderId/')({
@@ -49,8 +50,8 @@ function OrderDetailPage() {
 
   const totals = orderTotals(order.lines, order.shippingFee);
   const doc = documentFor(db, order.orderNumber);
-  const open = !['cancelled', 'delivered', 'shipped', 'partially_shipped'].includes(order.status);
-  const editable = ['pending_review', 'confirmed', 'factory_accepted'].includes(order.status);
+  const open = !['cancelled', 'delivered', 'in_transit'].includes(order.status);
+  const editable = ['received', 'awaiting_confirm', 'in_production'].includes(order.status);
   const history = [...order.history].toReversed();
   const short = order.lines.some((l) => l.shippedQty !== undefined && l.shippedQty < l.qty);
 
@@ -71,7 +72,7 @@ function OrderDetailPage() {
                 แก้ไข
               </ButtonLink>
             )}
-            {order.status === 'pending_review' && (
+            {order.status === 'received' && (
               <Button
                 onClick={() => {
                   confirmOrders([order.orderNumber]);
@@ -104,41 +105,39 @@ function OrderDetailPage() {
         <Grid.Col span={{ base: 12, md: 8 }}>
           <Stack>
             <SectionCard title="รายการสินค้า">
-              <Table.ScrollContainer minWidth={420}>
-                <Table>
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>สินค้า</Table.Th>
-                      <Table.Th ta="right">จำนวน</Table.Th>
-                      {short && <Table.Th ta="right">ส่งจริง</Table.Th>}
-                      <Table.Th ta="right">ราคา</Table.Th>
-                      <Table.Th ta="right">รวม (฿)</Table.Th>
+              <ResponsiveTable minWidth={420}>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>สินค้า</Table.Th>
+                    <Table.Th ta="right">จำนวน</Table.Th>
+                    {short && <Table.Th ta="right">ส่งจริง</Table.Th>}
+                    <Table.Th ta="right">ราคา</Table.Th>
+                    <Table.Th ta="right">รวม (฿)</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {order.lines.map((l) => (
+                    <Table.Tr key={l.productId}>
+                      <Table.Td>{l.name}</Table.Td>
+                      <Table.Td ta="right">{l.qty}</Table.Td>
+                      {short && (
+                        <Table.Td
+                          ta="right"
+                          c={
+                            l.shippedQty !== undefined && l.shippedQty < l.qty
+                              ? 'orange'
+                              : undefined
+                          }
+                        >
+                          {l.shippedQty ?? l.qty}
+                        </Table.Td>
+                      )}
+                      <Table.Td ta="right">{formatNumber(l.price)}</Table.Td>
+                      <Table.Td ta="right">{formatNumber(lineTotal(l))}</Table.Td>
                     </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {order.lines.map((l) => (
-                      <Table.Tr key={l.productId}>
-                        <Table.Td>{l.name}</Table.Td>
-                        <Table.Td ta="right">{l.qty}</Table.Td>
-                        {short && (
-                          <Table.Td
-                            ta="right"
-                            c={
-                              l.shippedQty !== undefined && l.shippedQty < l.qty
-                                ? 'orange'
-                                : undefined
-                            }
-                          >
-                            {l.shippedQty ?? l.qty}
-                          </Table.Td>
-                        )}
-                        <Table.Td ta="right">{formatNumber(l.price)}</Table.Td>
-                        <Table.Td ta="right">{formatNumber(lineTotal(l))}</Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Table.ScrollContainer>
+                  ))}
+                </Table.Tbody>
+              </ResponsiveTable>
               <Stack gap={6} mt="md">
                 <KeyValue label="ยอดสินค้า">{formatBaht(totals.items)}</KeyValue>
                 <KeyValue label="ค่าส่ง">{formatBaht(totals.shipping)}</KeyValue>

@@ -10,6 +10,7 @@ import type { MockOrder } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ReportFilters, useReportFilter } from '@/features/reports/components/ReportFilters';
 import { applyReportFilter } from '@/features/reports/report-filter';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** 06-03 Edit / cancel statistics (SRS 37) */
 export const Route = createFileRoute('/_app/reports/edits')({
@@ -96,7 +97,7 @@ function EditsReportPage() {
           {reasons.length === 0 ? <Text c="dimmed">ไม่มีการยกเลิก</Text> : <BarList items={reasons} />}
         </SectionCard>
         <SectionCard title="ตามช่องทาง">
-          <Table>
+          <ResponsiveTable>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>ช่องทาง</Table.Th>
@@ -115,7 +116,7 @@ function EditsReportPage() {
                 </Table.Tr>
               ))}
             </Table.Tbody>
-          </Table>
+          </ResponsiveTable>
         </SectionCard>
       </SimpleGrid>
     </Stack>

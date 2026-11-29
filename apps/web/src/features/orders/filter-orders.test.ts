@@ -8,7 +8,7 @@ const base: FilterableOrder = {
   orderDate: '2026-11-23',
   customerName: 'สมชาย',
   phone: '081-234-5678',
-  status: 'pending_review',
+  status: 'received',
 };
 
 const orders: FilterableOrder[] = [

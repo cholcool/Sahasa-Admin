@@ -5,6 +5,7 @@ import { KeyValue } from '@/components/ui/KeyValue';
 import { createCreditNote, nextDocumentNo, nowThai } from '@/features/mock/actions';
 import { useMockDb } from '@/features/mock/store';
 import { formatBaht } from '@/lib/format';
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 const REASONS = {
   cancel: 'ยกเลิก Order',
@@ -88,7 +89,7 @@ export function CreditNoteModal({
           <Radio value="discount" label="ลดราคา / ส่วนลดภายหลัง" />
         </Stack>
       </Radio.Group>
-      <Table withTableBorder>
+      <ResponsiveTable withTableBorder>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>สินค้า</Table.Th>
@@ -118,7 +119,7 @@ export function CreditNoteModal({
             </Table.Tr>
           ))}
         </Table.Tbody>
-      </Table>
+      </ResponsiveTable>
       <Paper withBorder p="sm" radius="md">
         <Stack gap={4}>
           <KeyValue label="มูลค่าตามบิลเดิม">{formatBaht(original, { decimals: true })}</KeyValue>
