@@ -7,6 +7,26 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().startsWith('mysql://'),
   CRON_SECRET: z.string().min(16),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  // Better Auth: secret signs cookies/tokens; URL is the public origin of the API (same domain as web)
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.url().default('http://localhost:3000'),
+  // Vite dev server origin, allowed to call /api/auth during development
+  WEB_ORIGIN: z.url().default('http://localhost:5173'),
+  // Auto logout after this many idle minutes (SRS 1, waiting for client answer Q44)
+  SESSION_IDLE_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .default(30),
+
+  // SMTP for password reset mail (Hostinger mail). Without SMTP_HOST the link is only logged.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().default('Sahasa Admin <no-reply@localhost>'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { PrismaService } from '#src/prisma/prisma.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 
@@ -8,7 +9,8 @@ describe('OrdersController', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [OrdersController],
-      providers: [OrdersService],
+      // PermissionGuard (@RequirePermission) needs Prisma; the e2e test covers the check itself
+      providers: [OrdersService, { provide: PrismaService, useValue: {} }],
     }).compile();
     controller = moduleRef.get(OrdersController);
   });

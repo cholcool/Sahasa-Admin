@@ -229,7 +229,7 @@ packages/shared/
    | สต็อก (รอยืนยันข้อ 24) | `stock`                                         | `/stock`                      |
    | งานเบื้องหลัง         | `jobs` (cron endpoint)                          | —                             |
 
-   ตอนนี้มีจริงแค่ `health`, `orders`, `jobs` ที่เหลือเพิ่มตอนเริ่มทำโมดูลนั้น (`pnpm --filter @sahasa/api exec nest g resource modules/<ชื่อ>`)
+   ตอนนี้มีจริงแค่ `health`, `orders`, `jobs`, `auth`, `users`, `mail` ที่เหลือเพิ่มตอนเริ่มทำโมดูลนั้น (`pnpm --filter @sahasa/api exec nest g resource modules/<ชื่อ>`)
 
 2. **schema กลางอยู่ที่ `packages/shared`** เช่น `orderListQuerySchema` ถูกใช้ 2 ที่:
    - หน้าเว็บ: `validateSearch` ของ route `/orders` → filter อยู่ใน URL แบบ type-safe
@@ -247,9 +247,11 @@ packages/shared/
 nvm use                                  # Node 22
 pnpm install
 docker compose up -d                     # MariaDB 11.8 :3306 + phpMyAdmin :8080
-cp apps/api/.env.example apps/api/.env   # DATABASE_URL ตรงกับ docker-compose แล้ว
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL ตรงกับ docker-compose แล้ว ใส่ BETTER_AUTH_SECRET เอง
 pnpm --filter @sahasa/api exec prisma migrate dev   # สร้างตาราง + generate client
 pnpm --filter @sahasa/api db:seed        # ข้อมูลตั้งต้น
+ADMIN_EMAIL=you@example.com ADMIN_NAME="ชื่อ" ADMIN_PASSWORD='Password1' \
+  pnpm --filter @sahasa/api user:create-admin   # ผู้ใช้ admin คนแรก (ไม่มีหน้าสมัครสมาชิก)
 pnpm --filter @sahasa/shared build
 pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 ```
@@ -262,12 +264,14 @@ pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 - ค่า user / password เริ่มต้นอยู่ใน `.env.example` ที่ root ถ้าจะเปลี่ยนให้คัดลอกเป็น `.env` และแก้ `DATABASE_URL` ใน `apps/api/.env` ให้ตรงกัน
 - `docker compose down` หยุด (ข้อมูลยังอยู่) · `docker compose down -v` ลบข้อมูลทั้งหมด
 
-| คำสั่ง (`pnpm --filter @sahasa/api …`)  | ทำอะไร                                                                 |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `exec prisma migrate dev --name <ชื่อ>` | แก้ `schema.prisma` แล้วสร้าง migration ใหม่ + apply บนเครื่อง (ต้องถามทีมก่อน) |
-| `db:seed`                             | ใส่ข้อมูลตั้งต้น (เพิ่มเฉพาะแถวที่ยังไม่มี ไม่ทับค่าที่แก้ในระบบ)                         |
-| `db:reset`                            | ลบทุกตารางบนเครื่อง สร้างใหม่จาก migration แล้ว seed                         |
-| `exec prisma studio`                  | ดู/แก้ข้อมูลผ่าน browser                                                    |
+| คำสั่ง (`pnpm --filter @sahasa/api …`)  | ทำอะไร                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `exec prisma migrate dev --name <ชื่อ>` | แก้ `schema.prisma` แล้วสร้าง migration ใหม่ + apply บนเครื่อง (ต้องถามทีมก่อน)                      |
+| `db:seed`                             | ใส่ข้อมูลตั้งต้น (เพิ่มเฉพาะแถวที่ยังไม่มี ไม่ทับค่าที่แก้ในระบบ)                                              |
+| `db:reset`                            | ลบทุกตารางบนเครื่อง สร้างใหม่จาก migration แล้ว seed                                              |
+| `exec prisma studio`                  | ดู/แก้ข้อมูลผ่าน browser                                                                         |
+| `user:create-admin`                   | สร้างผู้ใช้ admin คนแรกจาก `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (รหัสผ่านต้องผ่านกฎ SRS 2) |
+| `test:e2e`                            | e2e test ของ API รวม login จริง (ต้องเปิด DB ใน Docker และ seed แล้ว)                           |
 
 บน Hostinger ไม่ใช้ Docker: สร้าง database ใน hPanel แล้วรัน `prisma migrate deploy` (apply เฉพาะ migration ที่ยังไม่ได้รัน) ตามด้วย `db:seed` ครั้งแรก
 

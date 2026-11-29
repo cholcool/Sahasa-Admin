@@ -8,6 +8,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -17,6 +19,13 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
       useFactory: (config: ConfigService<Env, true>) => ({
         pinoHttp: {
           level: config.get('LOG_LEVEL', { infer: true }),
+          // Session cookies and the cron secret must never reach the logs
+          redact: [
+            'req.headers.cookie',
+            'req.headers.authorization',
+            'req.headers["x-cron-secret"]',
+            'res.headers["set-cookie"]',
+          ],
           transport:
             config.get('NODE_ENV', { infer: true }) === 'development'
               ? { target: 'pino-pretty', options: { singleLine: true } }
@@ -30,6 +39,8 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
       exclude: ['/api/{*path}'],
     }),
     PrismaModule,
+    AuthModule,
+    UsersModule,
     HealthModule,
     OrdersModule,
     JobsModule,
