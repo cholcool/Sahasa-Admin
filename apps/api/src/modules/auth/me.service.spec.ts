@@ -1,4 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import type { Env } from '#src/config/env.js';
 import type { PrismaService } from '#src/prisma/prisma.service.js';
 import { MeService } from './me.service.js';
 
@@ -13,10 +15,15 @@ const perm = (code: string, canView: boolean, extra: Record<string, boolean> = {
   menu: { code, path: `/${code}` },
 });
 
+const config = { get: () => 30 } as unknown as ConfigService<Env, true>;
+
 const serviceWith = (user: unknown) =>
-  new MeService({
-    user: { findUnique: vi.fn<() => Promise<unknown>>().mockResolvedValue(user) },
-  } as unknown as PrismaService);
+  new MeService(
+    {
+      user: { findUnique: vi.fn<() => Promise<unknown>>().mockResolvedValue(user) },
+    } as unknown as PrismaService,
+    config,
+  );
 
 describe('MeService', () => {
   it('คืนข้อมูลผู้ใช้ Role และเฉพาะเมนูที่มีสิทธิ์ดู', async () => {
@@ -42,6 +49,7 @@ describe('MeService', () => {
       name: 'เซลส์',
     });
     expect(me.role).toEqual({ code: 'sales', name: 'Sales' });
+    expect(me.session).toEqual({ idleMinutes: 30 });
     expect(me.permissions).toEqual([
       {
         menu: 'orders',

@@ -17,10 +17,16 @@ export interface AuthDeps {
   >;
 }
 
-/** Sliding session: expires after `idleMinutes` without use, refreshed every 1/6 of that */
+/** Seconds between session refreshes; the web pings at most this often while the user is active */
+export const SESSION_REFRESH_SECONDS = 60;
+
+/**
+ * Sliding session: expires `idleMinutes` after the last refresh. Refreshing at most once a
+ * minute keeps the server expiry within a minute of the user's last activity, so the web's
+ * idle warning (based on the same minutes, see /api/me) shows before the server drops it.
+ */
 export function sessionTimes(idleMinutes: number) {
-  const expiresIn = idleMinutes * 60;
-  return { expiresIn, updateAge: Math.max(60, Math.floor(expiresIn / 6)) };
+  return { expiresIn: idleMinutes * 60, updateAge: SESSION_REFRESH_SECONDS };
 }
 
 /** Reject login for users that are deactivated or soft-deleted (SRS 60) */
@@ -143,7 +149,10 @@ export function createAuth({ prisma, mail, env }: AuthDeps) {
           before: async (session) => {
             await assertUserCanLogin(prisma, session.userId);
           },
-          after: async (session) => {
+          after: async (session, ctx) => {
+            // Changing the password (with revokeOtherSessions) issues a new session for the
+            // same browser; it is logged as auth.password_changed, not as a new login
+            if (ctx?.path === '/change-password') return;
             const userId = BigInt(session.userId);
             await prisma.$transaction([
               prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } }),

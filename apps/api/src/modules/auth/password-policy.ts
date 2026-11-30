@@ -1,16 +1,7 @@
-/**
- * Password policy (SRS 2). Must match apps/web features/auth/password-rules.ts
- * until the rule moves to packages/shared.
- */
-export const PASSWORD_MIN_LENGTH = 8;
+import { passwordProblems } from '@sahasa/shared';
 
-export function passwordProblems(password: string): string[] {
-  const problems: string[] = [];
-  if (password.length < PASSWORD_MIN_LENGTH) problems.push('อย่างน้อย 8 ตัวอักษร');
-  if (!/\d/.test(password)) problems.push('มีตัวเลขอย่างน้อย 1 ตัว');
-  if (!/[A-Z]/.test(password)) problems.push('มีตัวอักษรพิมพ์ใหญ่อย่างน้อย 1 ตัว');
-  return problems;
-}
+// Password rules live in packages/shared (PASSWORD_RULES), the same ones the web shows
+export { PASSWORD_MIN_LENGTH, passwordProblems } from '@sahasa/shared';
 
 /** Better Auth endpoints that accept a `newPassword` from the client */
 export const NEW_PASSWORD_PATHS: readonly string[] = ['/reset-password', '/change-password'];

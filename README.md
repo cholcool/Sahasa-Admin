@@ -249,9 +249,8 @@ pnpm install
 docker compose up -d                     # MariaDB 11.8 :3306 + phpMyAdmin :8080
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL ตรงกับ docker-compose แล้ว ใส่ BETTER_AUTH_SECRET เอง
 pnpm --filter @sahasa/api exec prisma migrate dev   # สร้างตาราง + generate client
-pnpm --filter @sahasa/api db:seed        # ข้อมูลตั้งต้น
-ADMIN_EMAIL=you@example.com ADMIN_NAME="ชื่อ" ADMIN_PASSWORD='Password1' \
-  pnpm --filter @sahasa/api user:create-admin   # ผู้ใช้ admin คนแรก (ไม่มีหน้าสมัครสมาชิก)
+# ใส่ ADMIN_EMAIL / ADMIN_NAME / ADMIN_PASSWORD ใน apps/api/.env ก่อน (ไม่มีหน้าสมัครสมาชิก)
+pnpm --filter @sahasa/api db:seed        # ข้อมูลตั้งต้น + ผู้ใช้ admin (ถ้ายังไม่มี)
 pnpm --filter @sahasa/shared build
 pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 ```
@@ -267,7 +266,7 @@ pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 | คำสั่ง (`pnpm --filter @sahasa/api …`)  | ทำอะไร                                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `exec prisma migrate dev --name <ชื่อ>` | แก้ `schema.prisma` แล้วสร้าง migration ใหม่ + apply บนเครื่อง (ต้องถามทีมก่อน)                      |
-| `db:seed`                             | ใส่ข้อมูลตั้งต้น (เพิ่มเฉพาะแถวที่ยังไม่มี ไม่ทับค่าที่แก้ในระบบ)                                              |
+| `db:seed`                             | ใส่ข้อมูลตั้งต้น (เพิ่มเฉพาะแถวที่ยังไม่มี ไม่ทับค่าที่แก้ในระบบ) และสร้าง admin จาก `ADMIN_*` ใน `.env` ถ้ายังไม่มี |
 | `db:reset`                            | ลบทุกตารางบนเครื่อง สร้างใหม่จาก migration แล้ว seed                                              |
 | `exec prisma studio`                  | ดู/แก้ข้อมูลผ่าน browser                                                                         |
 | `user:create-admin`                   | สร้างผู้ใช้ admin คนแรกจาก `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (รหัสผ่านต้องผ่านกฎ SRS 2) |

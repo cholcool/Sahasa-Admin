@@ -11,12 +11,8 @@ function prismaWith(user: LoginRow) {
 }
 
 describe('sessionTimes', () => {
-  it('หมดอายุตามนาทีที่ไม่ได้ใช้งาน และต่ออายุทุก 1/6 ของเวลานั้น', () => {
-    expect(sessionTimes(30)).toEqual({ expiresIn: 1800, updateAge: 300 });
-  });
-
-  it('ต่ออายุไม่ถี่กว่าทุก 60 วินาที', () => {
-    expect(sessionTimes(5).updateAge).toBe(60);
+  it('หมดอายุตามนาทีที่ไม่ได้ใช้งาน และต่ออายุได้ไม่ถี่กว่านาทีละครั้ง', () => {
+    expect(sessionTimes(30)).toEqual({ expiresIn: 1800, updateAge: 60 });
   });
 });
 

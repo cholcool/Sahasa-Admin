@@ -266,9 +266,9 @@ packages/shared  zod schema, type, enum สถานะ order
 - **รอบส่ง** (Q7–9): 1 รอบต่อวัน `delivery_rounds.round_date` = วันส่ง (DATE วันไทย), `opens_at` = 13:00 วันก่อน, `edit_lock_at` = 10:00, `ship_at` = 12:00 เก็บเป็น UTC เช่น รอบ 24 พ.ย. → `opens_at` = `2026-11-23T06:00:00.000Z` ค่าเวลาอยู่ในตาราง `settings`
 - **เวลา**: DATETIME(3) เก็บ UTC, DATE เก็บวันไทย `YYYY-MM-DD` (Prisma คืน DATE เป็นเที่ยงคืน UTC ห้ามแปลง timezone ซ้ำ) รายงานรายวันจัดกลุ่มด้วย `DATE(ordered_at + INTERVAL 7 HOUR)`
 - **audit column** (`created_by`, `updated_by`, `deleted_by`) เป็นไอดีธรรมดา ไม่มี FK เพื่อไม่ให้ model User มี relation ย้อนกลับเกือบ 100 ช่อง ส่วนคนที่ทำงานสำคัญ (`confirmed_by`, `verified_by`, `voided_by` ฯลฯ) มี FK จริง
-- **Seed** (`apps/api/prisma/seed.sql`): 7 ช่องทาง, 2 สินค้า, 4 กลุ่มราคา, 11 กฎราคา, 4 กฎค่าส่ง, 2 ภาค + 77 จังหวัด (กทม. ปริมณฑล ภาคใต้ = 20 จังหวัด ตาม Q3), 5 ขนส่ง, เหตุผลยกเลิก 3 ข้อ (Q39) + "อื่นๆ", 6 Role + 12 เมนู + สิทธิ์ตั้งต้น, เวลาตัดรอบ
+- **Seed** (`apps/api/prisma/seed.sql`): 7 ช่องทาง, 2 สินค้า, 4 กลุ่มราคา, 11 กฎราคา, 4 กฎค่าส่ง, 2 ภาค + 77 จังหวัด (กทม. ปริมณฑล ภาคใต้ = 20 จังหวัด ตาม Q3), 5 ขนส่ง, เหตุผลยกเลิก 3 ข้อ (Q39) + "อื่นๆ", 6 Role + 12 เมนู + สิทธิ์ตั้งต้น (2026-12-01: admin มีทุกสิทธิ์ Role อื่นปิดทั้งหมด), เวลาตัดรอบ, ผู้ใช้ admin 1 คนจาก `ADMIN_*` ใน `.env`
 - ยังไม่ seed (ต้องใช้ข้อมูลจริง กรอกในระบบ): ร้านบน platform, บัญชีธนาคาร, ผู้ใช้ (รอทำ Better Auth)
-- สมมติฐานที่ยังต้องยืนยันกับลูกค้า: A1–A8 ในชีต `Database` (เช่น ออเดอร์ช่วง 10:00–13:00 ไปรอบไหน, ค่าส่ง Lazada นอก กทม., ค่าส่ง Shopee/TikTok 150 ใครเก็บ) และสิทธิ์ตั้งต้นของแต่ละ Role ใน seed
+- สมมติฐานที่ยังต้องยืนยันกับลูกค้า: A1–A8 ในชีต `Database` (เช่น ออเดอร์ช่วง 10:00–13:00 ไปรอบไหน, ค่าส่ง Lazada นอก กทม., ค่าส่ง Shopee/TikTok 150 ใครเก็บ) (สิทธิ์ของแต่ละ Role ตัดสินใจแล้วว่าปิดไว้ก่อนจนกว่าระบบจะเสร็จ แล้วค่อยกำหนดในหน้า Role และสิทธิ์)
 
 ## 5.4 Better Auth กับ schema ✅ (spike 2026-11-28)
 
@@ -281,6 +281,24 @@ packages/shared  zod schema, type, enum สถานะ order
 - login, reset password (token ใน `auth_verifications` ถูกลบหลังใช้) และ logout ผ่านทั้งหมด
 - **ต้องตั้งเพิ่มตอนทำจริง**: session อายุ 7 วันเป็นค่าเริ่มต้น ต้องปรับตาม Q44 (SRS 1), `trustedOrigins` ใส่ `http://localhost:5173` ตอน dev, ไม่ใช้ plugin `admin` ของ Better Auth (Role ของเราอยู่ใน `roles`/`role_permissions`), ต้องปิด body parser ของ Nest ตาม adapter `@thallesp/nestjs-better-auth`
 - **ห้ามอัปเกรด Prisma เป็น 8**: Better Auth ยังไม่รองรับ (Prisma ล็อกไว้ที่ 7.10.1)
+
+**ตอนทำจริง (2026-11-30)** โมดูล `auth` ฝั่ง API และหน้า login ฝั่งเว็บเสร็จแล้ว ตัดสินใจเพิ่มดังนี้
+
+- **เวลาหมดอายุมาจาก env ตัวเดียว** `SESSION_IDLE_MINUTES` (ค่าเริ่มต้น 240 = 4 ชั่วโมง ตาม Q44): server ต่ออายุ session ได้ไม่ถี่กว่านาทีละครั้ง (`updateAge` 60 วินาที) และส่งค่านี้ให้เว็บผ่าน `/api/me` เว็บเตือนก่อนหมดเวลา 2 นาที แล้วออกจากระบบก่อน server 1 นาที
+- **เว็บ ping `/api/auth/get-session` เมื่อผู้ใช้ขยับเมาส์หรือกดปุ่ม** (ไม่เกินนาทีละครั้ง) เพราะหน้าที่ยังใช้ mock ไม่ได้เรียก API ถ้าไม่ ping, server จะตัด session ทั้งที่ผู้ใช้ยังทำงานอยู่ เมื่อทุกหน้าเรียก API จริงแล้วอาจเอาออกได้
+- **สิทธิ์**: API ใช้ `@RequirePermission('<menus.code>', 'view'|'create'|'edit'|'confirm'|'cancel'|'addAfterCutoff')` อ่าน `role_permissions` จาก DB ทุก request (ไม่ cache) route ที่ไม่ใส่ decorator เปิดให้ทุกคนที่ login แล้ว เว็บซ่อนเมนูหลักตาม `can_view`
+- **ปิดใช้งานผู้ใช้** ผ่าน `UsersService.setActive` ลบ session ทั้งหมดของคนนั้นทันที และ cron ลบ session ของผู้ใช้ที่ถูกปิดหรือถูกลบเผื่อแก้ใน DB ตรงๆ
+- **audit_logs** action ของ auth: `auth.login`, `auth.login_failed` (เก็บอีเมลและรหัสข้อผิดพลาด ไม่เก็บรหัสผ่าน), `auth.logout`, `auth.password_reset_requested`, `auth.password_reset`, `auth.password_changed`, `user.activated`, `user.deactivated`
+- log ของ pino ปิดบัง `cookie`, `authorization`, `x-cron-secret` และ `set-cookie`
+
+**ผู้ใช้และสิทธิ์ (2026-12-01)**
+
+- **สิทธิ์ตั้งต้น**: ทุก Role ปิดทั้งหมด มีแค่ `admin` ที่มีทุกสิทธิ์ (seed บังคับให้ admin ครบเสมอ และหน้า Role แก้ admin ไม่ได้) ทดสอบระบบด้วย admin คนเดียวจนกว่าระบบจะเสร็จ แล้วค่อยให้สิทธิ์ Role อื่นในหน้า `/users/roles`
+- **seed สร้าง admin** จาก `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` ใน `.env` เมื่อยังไม่มี (ไม่ตั้ง = ข้าม) รหัสผ่านจึงไม่อยู่ใน git
+- **API ใต้เมนู `users`**: `GET/POST /api/users`, `PATCH /api/users/:id`, `POST /api/users/:id/password-reset`, `GET /api/roles`, `PUT /api/roles/:code/permissions`, `GET /api/audit-logs` เพิ่มผู้ใช้ได้ 2 แบบ: ส่งอีเมลเชิญให้ตั้งรหัสเอง (ใช้ลิงก์ reset อายุ 30 นาที) หรือ Admin กำหนดรหัสเริ่มต้น Admin เปลี่ยน Role หรือปิดบัญชีของตัวเองไม่ได้
+- **ทุก route ต้องระบุสิทธิ์** `@AllowAnonymous()`, `@LoggedInOnly()` หรือ `@RequirePermission()` มี test `route-access.spec.ts` ตรวจ
+- **เว็บ**: ซ่อนเมนูและปุ่มตามสิทธิ์ (`can()` ใน packages/shared) และพิมพ์ URL ของหน้าที่ไม่มีสิทธิ์จะเห็นหน้า "ไม่มีสิทธิ์" ทุกสิทธิ์ต้องมี "ดู" ก่อน
+- type ของ auth, สิทธิ์ และกฎรหัสผ่านอยู่ใน `packages/shared/src/auth.ts` และ `users.ts`
 
 ---
 
@@ -296,7 +314,7 @@ packages/shared  zod schema, type, enum สถานะ order
 > ที่มา: ชีต `ต้องตอบก่อนออกแบบ` ใน `Documents/Project Detail.xlsx` + คำตอบที่เขียนไว้ใน SRS (อัปเดต 2026-11-18)
 > ✅ ตอบแล้ว · 🟠 ตอบบางส่วน / ต้องถามต่อ · ⬜ ยังไม่ตอบ
 >
-> **ความคืบหน้า: ✅ 6 · 🟠 5 · ⬜ 30 (จาก 41 ข้อ) + คำถามใหม่ 3 ข้อ (42–44)** — กลุ่ม 🔴 (ข้อ 1–23) ยังไม่มีข้อที่ตอบครบ ตอบบางส่วน 4 ข้อ (1, 8, 10, 22)
+> **ความคืบหน้า: ✅ 6 · 🟠 5 · ⬜ 30 (จาก 41 ข้อ) + คำถามใหม่ 3 ข้อ (42–44, ตอบแล้ว 1 ข้อ: 44)** — กลุ่ม 🔴 (ข้อ 1–23) ยังไม่มีข้อที่ตอบครบ ตอบบางส่วน 4 ข้อ (1, 8, 10, 22)
 
 ### 🔴 ต้องตอบก่อนออกแบบ
 
@@ -378,7 +396,8 @@ packages/shared  zod schema, type, enum สถานะ order
 ### คำถามใหม่จาก SRS ฉบับอัปเดต
 42. ⬜ Order จาก Line / Facebook / หน้าร้าน / โทร ต้องมีเลขอ้างอิง (Order Ref) ไหม ถ้าไม่มี จะตรวจ Order ซ้ำตอนอัปโหลดด้วยอะไร (SRS 19)
 43. ⬜ Re-sync อัตโนมัติ 3 ครั้ง ช่วงห่างคือ 10 / 20 / 30 นาทีใช่ไหม และถ้ากดเองครบ 2 ครั้งแล้วยังไม่สำเร็จ ทำอย่างไรต่อ (SRS 47)
-44. ⬜ Session timeout กี่นาที (SRS 1)
+44. ✅ Session timeout กี่นาที (SRS 1)
+   → **4 ชั่วโมง** (ตัดสินใจ 2026-12-01) ตั้งที่ `SESSION_IDLE_MINUTES=240`
 
 ## 8. ขั้นตอนถัดไป
 1. ได้คำตอบจากหัวข้อ 7 (อย่างน้อยกลุ่ม 🔴) และไฟล์ TikTok

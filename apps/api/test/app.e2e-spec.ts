@@ -38,7 +38,8 @@ describe('API (e2e)', () => {
       email,
       username: `e2e${stamp}`,
       name: 'ทดสอบ e2e',
-      roleCode: 'sales',
+      // Only admin has permissions in the seed (2026-12-01)
+      roleCode: 'admin',
       password,
     });
   });
@@ -49,7 +50,13 @@ describe('API (e2e)', () => {
       String(u.id),
     );
     await prisma.auditLog.deleteMany({
-      where: { OR: [{ user: e2eUsers }, { entityType: 'user', entityId: { in: ids } }] },
+      where: {
+        OR: [
+          { user: e2eUsers },
+          { entityType: 'user', entityId: { in: ids } },
+          { entityType: 'role', entityId: { startsWith: 'e2e-' } },
+        ],
+      },
     });
     await prisma.user.deleteMany({ where: e2eUsers });
     await prisma.role.deleteMany({ where: { code: { startsWith: 'e2e-' } } });
@@ -99,7 +106,11 @@ describe('API (e2e)', () => {
     expect(cookie.join(';')).toContain('HttpOnly');
 
     const me = await request(app.getHttpServer()).get('/api/me').set('Cookie', cookie).expect(200);
-    expect(me.body).toMatchObject({ user: { email }, role: { code: 'sales' } });
+    expect(me.body).toMatchObject({
+      user: { email },
+      role: { code: 'admin' },
+      session: { idleMinutes: expect.any(Number) },
+    });
     expect(Array.isArray(me.body.permissions)).toBe(true);
 
     await request(app.getHttpServer())
@@ -153,6 +164,7 @@ describe('API (e2e)', () => {
     const cookie = (await signIn('New-Pass-2').expect(200)).headers[
       'set-cookie'
     ] as unknown as string[];
+    const loginsBefore = (await actionsOf('auth.login')).length;
     const weak = await request(app.getHttpServer())
       .post('/api/auth/change-password')
       .set('Cookie', cookie)
@@ -163,9 +175,11 @@ describe('API (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/auth/change-password')
       .set('Cookie', cookie)
-      .send({ currentPassword: 'New-Pass-2', newPassword: 'New-Pass-3' })
+      .send({ currentPassword: 'New-Pass-2', newPassword: 'New-Pass-3', revokeOtherSessions: true })
       .expect(200);
     expect(await actionsOf('auth.password_changed')).toHaveLength(1);
+    // The new session for this browser is not logged as another login
+    expect(await actionsOf('auth.login')).toHaveLength(loginsBefore);
   });
 
   it('ปิดใช้งานผู้ใช้ที่ login อยู่ ถูก logout ทันที และ login ใหม่ไม่ได้', async () => {
@@ -226,5 +240,161 @@ describe('API (e2e)', () => {
     expect(denied.body.message).toBe('คุณไม่มีสิทธิ์ทำรายการนี้');
     const me = await request(app.getHttpServer()).get('/api/me').set('Cookie', cookie).expect(200);
     expect(me.body.permissions).toEqual([]);
+  });
+
+  describe('ผู้ใช้และสิทธิ์ (admin)', () => {
+    const adminEmail = `e2e-admin-${stamp}@example.test`;
+    const server = () => app.getHttpServer();
+    let cookie: string[];
+
+    beforeAll(async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/sign-in/email')
+        .send({ email: adminEmail, password })
+        .expect(200);
+      cookie = res.headers['set-cookie'] as unknown as string[];
+    });
+
+    it('เพิ่มผู้ใช้แบบส่งอีเมลเชิญ แล้วผู้ใช้ตั้งรหัสเองและ login ได้', async () => {
+      const invited = `e2e-invite-${stamp}@example.test`;
+      const created = await request(server())
+        .post('/api/users')
+        .set('Cookie', cookie)
+        .send({ email: invited, username: `e2einv${stamp}`, name: 'เชิญ', roleCode: 'sales' })
+        .expect(201);
+      expect(created.body).toMatchObject({
+        email: invited,
+        role: { code: 'sales' },
+        isActive: true,
+      });
+
+      const mail = sent.find((m) => m.to === invited);
+      const token = /token=([^\s&]+)/.exec(mail?.text ?? '')?.[1];
+      expect(token).toBeTruthy();
+      await request(server())
+        .post('/api/auth/reset-password')
+        .send({ token: decodeURIComponent(token!), newPassword: 'Invite-Pass-1' })
+        .expect(200);
+      await request(server())
+        .post('/api/auth/sign-in/email')
+        .send({ email: invited, password: 'Invite-Pass-1' })
+        .expect(200);
+
+      const list = await request(server())
+        .get(`/api/users?q=e2einv${stamp}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(list.body.items).toHaveLength(1);
+    });
+
+    it('เพิ่มผู้ใช้ซ้ำได้ 409 และข้อมูลไม่ถูกต้องได้ 400', async () => {
+      await request(server())
+        .post('/api/users')
+        .set('Cookie', cookie)
+        .send({ email: adminEmail, username: `x${stamp}`, name: 'ซ้ำ', roleCode: 'sales' })
+        .expect(409);
+      await request(server())
+        .post('/api/users')
+        .set('Cookie', cookie)
+        .send({ email: 'not-an-email', username: 'ab', name: '', roleCode: 'sales' })
+        .expect(400);
+    });
+
+    it('แก้ไขผู้ใช้และปิดใช้งาน บันทึก audit log', async () => {
+      const target = await request(server())
+        .post('/api/users')
+        .set('Cookie', cookie)
+        .send({
+          email: `e2e-edit-${stamp}@example.test`,
+          username: `e2eedit${stamp}`,
+          name: 'แก้ไข',
+          roleCode: 'sales',
+          sendInvite: false,
+          password: 'Edit-Pass-1',
+        })
+        .expect(201);
+      const updated = await request(server())
+        .patch(`/api/users/${target.body.id}`)
+        .set('Cookie', cookie)
+        .send({ name: 'แก้ไขแล้ว', roleCode: 'factory', isActive: false })
+        .expect(200);
+      expect(updated.body).toMatchObject({
+        name: 'แก้ไขแล้ว',
+        role: { code: 'factory' },
+        isActive: false,
+      });
+
+      const logs = await request(server())
+        .get(`/api/audit-logs?q=${target.body.id}&action=user.`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(logs.body.items.map((l: { action: string }) => l.action)).toEqual(
+        expect.arrayContaining(['user.created', 'user.updated', 'user.deactivated']),
+      );
+    });
+
+    it('เปลี่ยน Role ของตัวเองไม่ได้', async () => {
+      const admin = await prisma.user.findUniqueOrThrow({ where: { email: adminEmail } });
+      await request(server())
+        .patch(`/api/users/${admin.id}`)
+        .set('Cookie', cookie)
+        .send({ roleCode: 'sales' })
+        .expect(400);
+    });
+
+    it('Role: Admin แก้ไม่ได้ ส่วน Role อื่นให้สิทธิ์แล้วใช้ได้ทันที', async () => {
+      const roles = await request(server()).get('/api/roles').set('Cookie', cookie).expect(200);
+      const admin = roles.body.find((r: { code: string }) => r.code === 'admin');
+      expect(admin.locked).toBe(true);
+      expect(admin.permissions.every((p: { view: boolean }) => p.view)).toBe(true);
+
+      await request(server())
+        .put('/api/roles/admin/permissions')
+        .set('Cookie', cookie)
+        .send({ permissions: [] })
+        .expect(400);
+
+      // A role with no permission cannot open /api/users until it is granted
+      const code = `e2e-grant-${stamp}`;
+      await prisma.role.create({ data: { code, name: 'ให้สิทธิ์ e2e' } });
+      const grantee = `e2e-grantee-${stamp}@example.test`;
+      await app.get(UsersService).createWithPassword({
+        email: grantee,
+        username: `e2egrant${stamp}`,
+        name: 'ผู้รับสิทธิ์',
+        roleCode: code,
+        password,
+      });
+      const g = await request(server())
+        .post('/api/auth/sign-in/email')
+        .send({ email: grantee, password })
+        .expect(200);
+      const gCookie = g.headers['set-cookie'] as unknown as string[];
+      await request(server()).get('/api/users').set('Cookie', gCookie).expect(403);
+
+      const none = {
+        create: false,
+        edit: false,
+        confirm: false,
+        cancel: false,
+        addAfterCutoff: false,
+      };
+      await request(server())
+        .put(`/api/roles/${code}/permissions`)
+        .set('Cookie', cookie)
+        .send({ permissions: [{ menu: 'users', view: true, ...none }] })
+        .expect(200);
+      await request(server()).get('/api/users').set('Cookie', gCookie).expect(200);
+      await request(server())
+        .post('/api/users')
+        .set('Cookie', gCookie)
+        .send({
+          email: `e2e-no-${stamp}@example.test`,
+          username: `e2eno${stamp}`,
+          name: 'x',
+          roleCode: 'sales',
+        })
+        .expect(403);
+    });
   });
 });

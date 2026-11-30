@@ -58,6 +58,13 @@ describe('UsersService.createWithPassword', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('ไม่กำหนดรหัสผ่าน (ส่งอีเมลเชิญ) ใช้รหัสสุ่มที่ผู้ใช้ไม่รู้', async () => {
+    const { service, tx } = setup();
+    await service.createWithPassword({ ...input, password: undefined });
+    const account = tx.authAccount.create.mock.calls[0]?.[0];
+    expect(account?.data.password).toMatch(/^[0-9a-f]+:[0-9a-f]+$/);
+  });
+
   it('ไม่สร้างเมื่อไม่พบ Role', async () => {
     const { service } = setup({ role: null });
     await expect(service.createWithPassword(input)).rejects.toThrow('ไม่พบ Role');
@@ -131,5 +138,63 @@ describe('UsersService.setActive', () => {
   it('ไม่พบผู้ใช้ (หรือถูกลบไปแล้ว)', async () => {
     const { service } = setupActive(null);
     await expect(service.setActive(9n, false, 1n)).rejects.toThrow('ไม่พบผู้ใช้');
+  });
+});
+
+describe('UsersService.update', () => {
+  const current = {
+    id: 7n,
+    email: 'a@b.test',
+    username: 'sales01',
+    name: 'Sales',
+    isActive: true,
+    lastLoginAt: null,
+    roleId: 2n,
+    role: { code: 'sales', name: 'Sales' },
+  };
+
+  function setupUpdate() {
+    const prisma = {
+      user: {
+        findFirst: vi
+          .fn<(args: unknown) => Promise<unknown>>()
+          .mockResolvedValueOnce(current) // current user
+          .mockResolvedValue(null), // uniqueness check
+        update: vi.fn<(args: unknown) => unknown>().mockReturnValue('update'),
+      },
+      role: { findFirst: vi.fn<() => Promise<unknown>>().mockResolvedValue({ id: 3n }) },
+      auditLog: { create: vi.fn<(args: unknown) => unknown>().mockReturnValue('audit') },
+      $transaction: vi.fn<(ops: unknown) => Promise<unknown>>().mockResolvedValue([]),
+    };
+    const service = new UsersService(prisma as unknown as PrismaService);
+    vi.spyOn(service, 'get').mockResolvedValue({} as never);
+    return { service, prisma };
+  }
+
+  it('เปลี่ยน Role ของตัวเองไม่ได้', async () => {
+    const { service } = setupUpdate();
+    await expect(service.update(7n, { roleCode: 'admin' }, 7n)).rejects.toThrow('ของตัวเองไม่ได้');
+  });
+
+  it('แก้ชื่อและ Role แล้วบันทึก audit log พร้อมค่าเดิม', async () => {
+    const { service, prisma } = setupUpdate();
+    await service.update(7n, { name: 'Sales A', roleCode: 'head' }, 1n);
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 7n },
+      data: expect.objectContaining({ name: 'Sales A', roleId: 3n, updatedBy: 1n }),
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'user.updated',
+        beforeData: expect.objectContaining({ role: 'sales', name: 'Sales' }),
+        afterData: expect.objectContaining({ role: 'head', name: 'Sales A' }),
+      }),
+    });
+  });
+
+  it('ไม่มีอะไรเปลี่ยน ไม่เขียน DB', async () => {
+    const { service, prisma } = setupUpdate();
+    await service.update(7n, { name: 'Sales' }, 1n);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

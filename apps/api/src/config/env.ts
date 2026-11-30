@@ -13,13 +13,13 @@ export const envSchema = z.object({
   BETTER_AUTH_URL: z.url().default('http://localhost:3000'),
   // Vite dev server origin, allowed to call /api/auth during development
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
-  // Auto logout after this many idle minutes (SRS 1, waiting for client answer Q44)
+  // Auto logout after this many idle minutes (SRS 1, Q44: 4 hours, decided 2026-12-01)
   SESSION_IDLE_MINUTES: z.coerce
     .number()
     .int()
     .min(5)
     .max(24 * 60)
-    .default(30),
+    .default(240),
 
   // SMTP for password reset mail (Hostinger mail). Without SMTP_HOST the link is only logged.
   SMTP_HOST: z.string().optional(),

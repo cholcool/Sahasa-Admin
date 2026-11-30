@@ -1,29 +1,15 @@
+import {
+  menuCodeSchema,
+  type MenuCode,
+  type MenuPermission,
+  type PermissionAction,
+} from '@sahasa/shared';
 import type { PrismaClient } from '#src/generated/prisma/client.js';
 
-// TODO: move MENU_CODES / PermissionAction to packages/shared so the web can hide
-// buttons with the same names (needs approval, see CLAUDE.md)
+export { MENU_CODES, type MenuCode, type PermissionAction } from '@sahasa/shared';
 
-/** `menus.code` from prisma/seed.sql */
-export const MENU_CODES = [
-  'dashboard',
-  'orders',
-  'customers',
-  'factory',
-  'shipments',
-  'payments',
-  'accounting',
-  'reports',
-  'platforms',
-  'master',
-  'users',
-  'settings',
-] as const;
-export type MenuCode = (typeof MENU_CODES)[number];
-
-/** One flag of `role_permissions`, same names as MenuPermission in /api/me */
-export type PermissionAction = 'view' | 'create' | 'edit' | 'confirm' | 'cancel' | 'addAfterCutoff';
-
-const COLUMN = {
+/** role_permissions column of each action */
+export const PERMISSION_COLUMN = {
   view: 'canView',
   create: 'canCreate',
   edit: 'canEdit',
@@ -47,7 +33,7 @@ export async function hasPermission(
   userId: bigint,
   { menu, action }: RequiredPermission,
 ): Promise<boolean> {
-  const column = COLUMN[action];
+  const column = PERMISSION_COLUMN[action];
   const row = await prisma.rolePermission.findFirst({
     where: {
       menu: { code: menu },
@@ -57,4 +43,41 @@ export async function hasPermission(
     select: { id: true },
   });
   return row !== null;
+}
+
+interface PermissionRow {
+  canView: boolean;
+  canCreate: boolean;
+  canEdit: boolean;
+  canConfirm: boolean;
+  canCancel: boolean;
+  canAddAfterCutoff: boolean;
+  menu: { code: string };
+}
+
+/** role_permissions row → API shape; null for a menu code the app does not know */
+export function toMenuPermission(row: PermissionRow): MenuPermission | null {
+  const menu = menuCodeSchema.safeParse(row.menu.code);
+  if (!menu.success) return null;
+  return {
+    menu: menu.data,
+    view: row.canView,
+    create: row.canCreate,
+    edit: row.canEdit,
+    confirm: row.canConfirm,
+    cancel: row.canCancel,
+    addAfterCutoff: row.canAddAfterCutoff,
+  };
+}
+
+/** API shape → role_permissions columns */
+export function toPermissionColumns(p: MenuPermission) {
+  return {
+    canView: p.view,
+    canCreate: p.create,
+    canEdit: p.edit,
+    canConfirm: p.confirm,
+    canCancel: p.cancel,
+    canAddAfterCutoff: p.addAfterCutoff,
+  };
 }

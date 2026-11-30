@@ -1,28 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '#src/config/env.js';
 import { PrismaService } from '#src/prisma/prisma.service.js';
-
-export interface MenuPermission {
-  menu: string;
-  path: string | null;
-  view: boolean;
-  create: boolean;
-  edit: boolean;
-  confirm: boolean;
-  cancel: boolean;
-  addAfterCutoff: boolean;
-}
-
-// TODO: move this response shape to packages/shared when the web starts using it
-export interface MeResponse {
-  user: { id: string; email: string; username: string; name: string };
-  role: { code: string; name: string };
-  permissions: MenuPermission[];
-}
+import { toMenuPermission } from './permissions.js';
+import type { MeResponse } from '@sahasa/shared';
 
 /** The logged-in user with role and per-menu permissions (role_permissions) */
 @Injectable()
 export class MeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   async get(userId: string): Promise<MeResponse> {
     const user = await this.prisma.user.findUnique({
@@ -40,18 +29,14 @@ export class MeService {
     return {
       user: { id: String(user.id), email: user.email, username: user.username, name: user.name },
       role: { code: user.role.code, name: user.role.name },
-      permissions: user.role.permissions
-        .filter((p) => p.canView)
-        .map((p) => ({
-          menu: p.menu.code,
-          path: p.menu.path,
-          view: p.canView,
-          create: p.canCreate,
-          edit: p.canEdit,
-          confirm: p.canConfirm,
-          cancel: p.canCancel,
-          addAfterCutoff: p.canAddAfterCutoff,
-        })),
+      // A soft-deleted role has no permission (same rule as PermissionGuard)
+      permissions: user.role.deletedAt
+        ? []
+        : user.role.permissions.flatMap((row) => {
+            const p = row.canView ? toMenuPermission(row) : null;
+            return p ? [{ ...p, path: row.menu.path }] : [];
+          }),
+      session: { idleMinutes: this.config.get('SESSION_IDLE_MINUTES', { infer: true }) },
     };
   }
 }

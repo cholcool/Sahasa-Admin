@@ -9,7 +9,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
-import { UsersModule } from './modules/users/users.module.js';
+import { UsersAdminModule } from './modules/users/users-admin.module.js';
 
 @Module({
   imports: [
@@ -40,7 +40,7 @@ import { UsersModule } from './modules/users/users.module.js';
     }),
     PrismaModule,
     AuthModule,
-    UsersModule,
+    UsersAdminModule,
     HealthModule,
     OrdersModule,
     JobsModule,

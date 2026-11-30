@@ -4,7 +4,9 @@
 -- Safe to run many times: INSERT IGNORE only adds missing rows and never
 -- overwrites values that were edited in the app.
 -- Sources: "Project Detail.xlsx" › ราคาสินค้าและค่าขนส่ง, ต้องตอบก่อนออกแบบ (Q3, Q6, Q7–9, Q19, Q22, Q26, Q39)
--- Not seeded on purpose (real data, enter in the app): platform_shops, bank_accounts, users.
+-- Not seeded on purpose (real data, enter in the app): platform_shops, bank_accounts.
+-- users: `db:seed` then runs scripts/create-admin.ts, which adds one admin from ADMIN_* in .env
+-- (skipped when ADMIN_EMAIL is not set, so no password is ever stored in git).
 
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
@@ -137,51 +139,20 @@ INSERT IGNORE INTO menus (id, code, name, parent_id, path, sort_order) VALUES
   (11, 'users',     'ผู้ใช้และสิทธิ์',     NULL, '/users',     11),
   (12, 'settings',  'ตั้งค่าระบบ',         NULL, '/settings',  12);
 
--- ───────── Default permissions (editable in the app; INSERT IGNORE keeps edits) ─────────
--- Columns: view, create, edit, confirm, cancel, add_after_cutoff
+-- ───────── Default permissions ─────────
+-- Decided 2026-12-01: until the system is finished every role starts with no permission
+-- and only admin can do everything (test with one admin user). Grant others in
+-- "Role และสิทธิ์" (/users/roles); INSERT IGNORE keeps what was set there.
 INSERT IGNORE INTO role_permissions (role_id, menu_id, can_view, can_create, can_edit, can_confirm, can_cancel, can_add_after_cutoff)
-SELECT r.id, m.id,
-  -- view
-  CASE
-    WHEN r.code IN ('admin', 'owner', 'head') THEN 1
-    WHEN r.code = 'sales'      AND m.code IN ('dashboard','orders','customers','shipments','payments','reports') THEN 1
-    WHEN r.code = 'factory'    AND m.code IN ('dashboard','orders','factory','shipments') THEN 1
-    WHEN r.code = 'accounting' AND m.code IN ('dashboard','orders','customers','payments','accounting','reports') THEN 1
-    ELSE 0 END,
-  -- create
-  CASE
-    WHEN r.code IN ('admin', 'owner') THEN 1
-    WHEN r.code = 'head'       AND m.code IN ('orders','customers','shipments','payments') THEN 1
-    WHEN r.code = 'sales'      AND m.code IN ('orders','customers','shipments','payments') THEN 1
-    WHEN r.code = 'accounting' AND m.code IN ('payments','accounting') THEN 1
-    ELSE 0 END,
-  -- edit
-  CASE
-    WHEN r.code IN ('admin', 'owner') THEN 1
-    WHEN r.code = 'head'       AND m.code IN ('orders','customers','factory','shipments','payments') THEN 1
-    WHEN r.code = 'sales'      AND m.code IN ('orders','customers','shipments','payments') THEN 1
-    WHEN r.code = 'factory'    AND m.code IN ('factory','shipments') THEN 1
-    WHEN r.code = 'accounting' AND m.code IN ('payments','accounting') THEN 1
-    ELSE 0 END,
-  -- confirm
-  CASE
-    WHEN r.code IN ('admin', 'owner') THEN 1
-    WHEN r.code = 'head'       AND m.code IN ('orders','factory','shipments','payments') THEN 1
-    WHEN r.code = 'sales'      AND m.code IN ('orders','shipments') THEN 1
-    WHEN r.code = 'factory'    AND m.code IN ('factory','shipments') THEN 1
-    WHEN r.code = 'accounting' AND m.code IN ('payments','accounting') THEN 1
-    ELSE 0 END,
-  -- cancel
-  CASE
-    WHEN r.code IN ('admin', 'owner') THEN 1
-    WHEN r.code = 'head'       AND m.code IN ('orders','shipments','payments') THEN 1
-    WHEN r.code = 'sales'      AND m.code IN ('orders') THEN 1
-    WHEN r.code = 'accounting' AND m.code IN ('payments','accounting') THEN 1
-    ELSE 0 END,
-  -- add after cutoff
-  CASE
-    WHEN r.code IN ('admin', 'owner', 'head') AND m.code = 'orders' THEN 1
-    ELSE 0 END
+SELECT r.id, m.id, 0, 0, 0, 0, 0, 0
 FROM roles r
 CROSS JOIN menus m
-WHERE r.code IN ('admin', 'sales', 'head', 'factory', 'accounting', 'owner');
+WHERE r.code <> 'admin';
+
+-- admin always has every permission (the roles page cannot change it)
+INSERT INTO role_permissions (role_id, menu_id, can_view, can_create, can_edit, can_confirm, can_cancel, can_add_after_cutoff)
+SELECT r.id, m.id, 1, 1, 1, 1, 1, 1
+FROM roles r
+CROSS JOIN menus m
+WHERE r.code = 'admin'
+ON DUPLICATE KEY UPDATE can_view = 1, can_create = 1, can_edit = 1, can_confirm = 1, can_cancel = 1, can_add_after_cutoff = 1;
