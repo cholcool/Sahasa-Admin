@@ -6,19 +6,31 @@ import {
   Burger,
   Group,
   Indicator,
+  Menu,
   NavLink,
   ScrollArea,
   Stack,
   Tabs,
   Text,
+  UnstyledButton,
   useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { IconBell, IconChevronRight, IconMoon, IconSun } from '@tabler/icons-react';
+import {
+  IconBell,
+  IconChevronRight,
+  IconKey,
+  IconLogout,
+  IconMoon,
+  IconSun,
+} from '@tabler/icons-react';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { ChangePasswordModal } from '@/features/auth/components/ChangePasswordModal';
 import { SessionTimeoutModal } from '@/features/auth/components/SessionTimeoutModal';
+import { useLogout, useMe, useSessionWatch } from '@/features/auth/session';
 import classes from './AppLayout.module.css';
-import { findNavMatch, NAV_ITEMS } from './nav-items';
+import { NoAccess } from './NoAccess';
+import { canOpenPath, findNavMatch, visibleNavItems } from './nav-items';
 
 /**
  * Desktop: red sidebar with sub-menus + white header with breadcrumb
@@ -29,9 +41,16 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { toggleColorScheme, colorScheme } = useMantineColorScheme();
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure(false);
+  const [passwordOpened, passwordModal] = useDisclosure(false);
   // Bottom nav is shown below sm (48em) only, so desktop does not reserve footer space
   const isMobile = useMediaQuery('(max-width: 48em)');
   const { item: current, child: currentChild } = findNavMatch(pathname);
+  const me = useMe();
+  const logout = useLogout();
+  useSessionWatch();
+  const navItems = visibleNavItems(me.permissions);
+  // Hidden menus can still be typed into the URL; the API refuses their data anyway
+  const allowed = canOpenPath(me.permissions, pathname);
 
   return (
     <AppShell
@@ -74,12 +93,44 @@ export function AppLayout() {
                 <IconBell size={18} />
               </ActionIcon>
             </Indicator>
-            <Avatar color="brand" radius="xl" size="sm">
-              A
-            </Avatar>
-            <Text size="sm" fw={500} visibleFrom="sm">
-              Admin
-            </Text>
+            <Menu position="bottom-end" width={220} withinPortal>
+              <Menu.Target>
+                <UnstyledButton aria-label="เมนูผู้ใช้">
+                  <Group gap="xs" wrap="nowrap">
+                    <Avatar color="brand" radius="xl" size="sm">
+                      {me.user.name.trim().charAt(0).toUpperCase()}
+                    </Avatar>
+                    <Text size="sm" fw={500} visibleFrom="sm" truncate maw={160}>
+                      {me.user.name}
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>
+                  <Text size="sm" fw={600} c="var(--mantine-color-text)" truncate>
+                    {me.user.name}
+                  </Text>
+                  <Text size="xs" c="dimmed" truncate>
+                    {me.user.email}
+                  </Text>
+                  <Badge size="sm" variant="light" mt={4}>
+                    {me.role.name}
+                  </Badge>
+                </Menu.Label>
+                <Menu.Divider />
+                <Menu.Item leftSection={<IconKey size={16} />} onClick={passwordModal.open}>
+                  เปลี่ยนรหัสผ่าน
+                </Menu.Item>
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconLogout size={16} />}
+                  onClick={() => void logout()}
+                >
+                  ออกจากระบบ
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
           </Group>
         </Group>
       </AppShell.Header>
@@ -93,7 +144,7 @@ export function AppLayout() {
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} px="sm" pb="md">
           <Stack gap={2}>
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = current?.to === item.to;
               const label = item.draft ? (
                 <Group gap={6}>
@@ -168,26 +219,29 @@ export function AppLayout() {
             </ScrollArea>
           </Tabs>
         )}
-        <Outlet />
+        {allowed ? <Outlet /> : <NoAccess hasAnyMenu={navItems.length > 0} />}
       </AppShell.Main>
 
       <AppShell.Footer hiddenFrom="sm">
         <nav className={classes.bottomNav}>
-          {NAV_ITEMS.filter((item) => item.mobile).map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={classes.bottomItem}
-              data-active={current?.to === item.to || undefined}
-            >
-              <item.icon size={22} />
-              {item.label}
-            </Link>
-          ))}
+          {navItems
+            .filter((item) => item.mobile)
+            .map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={classes.bottomItem}
+                data-active={current?.to === item.to || undefined}
+              >
+                <item.icon size={22} />
+                {item.label}
+              </Link>
+            ))}
         </nav>
       </AppShell.Footer>
 
       <SessionTimeoutModal />
+      <ChangePasswordModal opened={passwordOpened} onClose={passwordModal.close} />
     </AppShell>
   );
 }

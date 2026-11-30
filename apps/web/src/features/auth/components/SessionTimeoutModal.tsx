@@ -1,26 +1,33 @@
 import { Button, Group, Modal, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { useIdle, useInterval } from '@mantine/hooks';
 import { IconClock } from '@tabler/icons-react';
-import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { formatCountdown, IDLE_TIMEOUT_MS, WARNING_SECONDS } from '@/features/auth/session-timeout';
+import { useLogout, useMe } from '@/features/auth/session';
+import {
+  formatCountdown,
+  idleWarningAfterMs,
+  WARNING_SECONDS,
+} from '@/features/auth/session-timeout';
 
 /**
  * Warns before auto-logout after the user has been idle (prototype 01-06).
  * Any mouse/keyboard activity clears `idle`, which unmounts the warning and resets the countdown.
  */
 export function SessionTimeoutModal() {
-  const idle = useIdle(IDLE_TIMEOUT_MS, { initialState: false });
+  const me = useMe();
+  const idle = useIdle(idleWarningAfterMs(me.session.idleMinutes), { initialState: false });
   return idle ? <TimeoutWarning /> : null;
 }
 
 function TimeoutWarning() {
-  const navigate = useNavigate();
+  const signOut = useLogout();
   const [secondsLeft, setSecondsLeft] = useState(WARNING_SECONDS);
+  const [leaving, setLeaving] = useState(false);
 
   const logout = () => {
-    // TODO: call logout API before redirecting
-    void navigate({ to: '/session-expired' });
+    if (leaving) return;
+    setLeaving(true);
+    void signOut({ expired: true, returnTo: `${location.pathname}${location.search}` });
   };
 
   useInterval(

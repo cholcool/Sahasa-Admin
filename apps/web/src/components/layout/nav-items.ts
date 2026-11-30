@@ -1,3 +1,4 @@
+import { can, type MenuCode, type MenuPermission } from '@sahasa/shared';
 import {
   IconBuildingFactory2,
   IconCash,
@@ -24,16 +25,22 @@ export interface NavItem {
   mobile?: boolean;
   /** Module not yet confirmed by the client (shown with a "ร่าง" badge) */
   draft?: boolean;
+  /**
+   * `menus.code` that decides who sees this item (role_permissions.can_view via /api/me).
+   * Items without one are shown to everyone who is logged in.
+   */
+  menu?: MenuCode;
   children?: NavChild[];
 }
 
 // Menu follows UI Prototype/pages/00_menu-map.html
-// TODO: filter by permission (role_menus) once RBAC is built
+// Filtered by the user's permissions with visibleNavItems()
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'แดชบอร์ด', to: '/', icon: IconLayoutDashboard, mobile: true },
+  { label: 'แดชบอร์ด', to: '/', icon: IconLayoutDashboard, mobile: true, menu: 'dashboard' },
   {
     label: 'ออเดอร์',
     to: '/orders',
+    menu: 'orders',
     icon: IconReceipt,
     mobile: true,
     children: [
@@ -45,6 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'โรงงาน',
     to: '/factory',
+    menu: 'factory',
     icon: IconBuildingFactory2,
     mobile: true,
     children: [
@@ -57,6 +65,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'บัญชี',
     to: '/accounting',
+    menu: 'accounting',
     icon: IconCash,
     mobile: true,
     children: [
@@ -69,6 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'รายงาน',
     to: '/reports',
+    menu: 'reports',
     icon: IconChartBar,
     children: [
       { label: 'ยอดขาย', to: '/reports' },
@@ -81,6 +91,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'เชื่อมต่อ Platform',
     to: '/platforms',
+    menu: 'platforms',
     icon: IconPlugConnected,
     children: [
       { label: 'การเชื่อมต่อ', to: '/platforms' },
@@ -91,6 +102,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'ข้อมูลหลัก',
     to: '/master',
+    menu: 'master',
     icon: IconDatabase,
     children: [
       { label: 'สินค้า', to: '/master' },
@@ -108,6 +120,8 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'สต็อก',
     to: '/stock',
+    // Draft module (Q24–25: no stock module for now); only roles with master data access see it
+    menu: 'master',
     icon: IconPackages,
     draft: true,
     children: [
@@ -119,6 +133,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'ผู้ใช้และสิทธิ์',
     to: '/users',
+    menu: 'users',
     icon: IconUsers,
     mobile: true,
     children: [
@@ -129,6 +144,23 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
 ];
+
+/** Menu items the user may see (can_view of the item's menu in /api/me) */
+export function visibleNavItems(
+  permissions: readonly MenuPermission[],
+  items = NAV_ITEMS,
+): NavItem[] {
+  return items.filter((item) => item.menu === undefined || can(permissions, item.menu));
+}
+
+/**
+ * Whether the user may open `pathname`: the menu of the section it belongs to must be
+ * viewable. Paths outside the menu (none today) are allowed.
+ */
+export function canOpenPath(permissions: readonly MenuPermission[], pathname: string): boolean {
+  const { item } = findNavMatch(pathname);
+  return !item?.menu || can(permissions, item.menu);
+}
 
 /** Find the section and sub-menu that match a pathname (used for breadcrumb and mobile tabs) */
 export function findNavMatch(pathname: string): { item?: NavItem; child?: NavChild } {

@@ -1,4 +1,6 @@
 import type { Channel } from '@sahasa/shared';
+import { queryClient } from '@/app/query-client';
+import { meQuery } from '@/features/auth/api';
 import { dayjs } from '@/lib/dayjs';
 import { isMarketplace, MOCK_CARRIERS } from './catalog';
 import type { PriceRule, ShippingRule } from './pricing';
@@ -23,14 +25,16 @@ import type {
  * Each one writes the mock database and appends to the order history (= audit log).
  */
 
-/** The prototype is always signed in as Admin */
-export const CURRENT_USER = 'admin';
+/** Username of the logged-in user (from /api/me), recorded in the mock order history */
+function currentUser(): string {
+  return queryClient.getQueryData(meQuery.queryKey)?.user.username ?? 'admin';
+}
 
 export function nowThai(): string {
   return dayjs().tz('Asia/Bangkok').format('YYYY-MM-DDTHH:mm:ssZ');
 }
 
-function log(order: MockOrder, type: MockOrderEvent['type'], text: string, by = CURRENT_USER) {
+function log(order: MockOrder, type: MockOrderEvent['type'], text: string, by = currentUser()) {
   order.history.push({ at: nowThai(), by, type, text });
 }
 
@@ -49,7 +53,7 @@ export function confirmOrders(orderNumbers: string[]) {
       if (o.status !== 'received') return;
       o.status = 'awaiting_confirm';
       o.revenue = { state: 'wait', at: nowThai() };
-      log(o, 'confirmed', `${CURRENT_USER} ยืนยัน Order · เข้าคิวโรงงาน`);
+      log(o, 'confirmed', `${currentUser()} ยืนยัน Order · เข้าคิวโรงงาน`);
     }),
   );
 }
@@ -76,7 +80,7 @@ export function confirmPayment(orderNumber: string, method: PaymentMethod, amoun
       log(
         o,
         'payment',
-        `${CURRENT_USER} ยืนยันรับเงิน ${method === 'cash' ? 'เงินสด' : method === 'transfer' ? 'โอน' : 'ผ่าน Platform'} ฿${amount.toLocaleString('en-US')}`,
+        `${currentUser()} ยืนยันรับเงิน ${method === 'cash' ? 'เงินสด' : method === 'transfer' ? 'โอน' : 'ผ่าน Platform'} ฿${amount.toLocaleString('en-US')}`,
       );
     }),
   );
@@ -90,7 +94,7 @@ export function acceptOrders(orderNumbers: string[]) {
       o.delivery = 'waiting';
       o.acceptedAt = nowThai();
       if (isMarketplace(o.channel)) o.sync = 'waiting';
-      log(o, 'accepted', `${CURRENT_USER} รับ Order (โรงงาน)`);
+      log(o, 'accepted', `${currentUser()} รับ Order (โรงงาน)`);
     }),
   );
 }
@@ -202,13 +206,13 @@ export function createOrder(input: OrderInput): string {
       sync: 'none',
       insertedAfterCutoff: input.insertedAfterCutoff || undefined,
       printed: { pickList: 0, label: 0 },
-      createdBy: CURRENT_USER,
+      createdBy: currentUser(),
       history: [
         {
           at,
-          by: CURRENT_USER,
+          by: currentUser(),
           type: 'created',
-          text: `${CURRENT_USER} สร้าง Order (ช่องทาง ${channelText(input.channel)})`,
+          text: `${currentUser()} สร้าง Order (ช่องทาง ${channelText(input.channel)})`,
         },
       ],
     };
@@ -263,7 +267,7 @@ export function updateOrder(orderNumber: string, edit: OrderEdit) {
         log(
           o,
           'edited',
-          `${CURRENT_USER} แก้ไข ${changes.join(', ')}${accepted ? ' (หลังโรงงานรับ)' : ''}`,
+          `${currentUser()} แก้ไข ${changes.join(', ')}${accepted ? ' (หลังโรงงานรับ)' : ''}`,
         );
       }
     }),
@@ -340,7 +344,7 @@ export function addStockReceipt(productId: string, qty: number, lot: string) {
       productId,
       qty,
       lot,
-      by: CURRENT_USER,
+      by: currentUser(),
     });
   });
 }
