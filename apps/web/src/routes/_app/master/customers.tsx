@@ -1,6 +1,5 @@
 import { Button, Group, Paper, Select, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { CHANNELS } from '@sahasa/shared';
 import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
@@ -13,7 +12,7 @@ import { PRICE_GROUPS } from '@/features/mock/pricing';
 import { useMockDb } from '@/features/mock/store';
 import type { MockCustomer } from '@/features/mock/types';
 import { NewCustomerModal } from '@/features/orders/components/CustomerModals';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { formatThaiDate } from '@/lib/dayjs';
 import { formatBaht } from '@/lib/format';
 
@@ -89,7 +88,7 @@ function CustomersPage() {
               aria-label="ช่องทาง"
               placeholder="ทุกช่องทาง"
               clearable
-              data={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
+              data={CHANNEL_DISPLAY_ORDER.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
               value={channel}
               onChange={(v) => {
                 setChannel(v);
@@ -126,7 +125,7 @@ function CustomersPage() {
             columns={[
               {
                 accessor: 'name',
-                title: 'ชื่อลูกค้า',
+                title: 'ชื่อติดต่อ',
                 render: (r) => (
                   <Text fw={700} size="sm">
                     {r.name}

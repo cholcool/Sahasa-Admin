@@ -155,6 +155,8 @@ export interface OrderInput {
   channel: Channel;
   customerId: string;
   addressId?: string;
+  /** Ship to this text instead of the address's own (document address or note picked for this order) */
+  addressText?: string;
   billing: Billing;
   lines: MockOrderLine[];
   carrierId: CarrierId;
@@ -175,11 +177,12 @@ export function createOrder(input: OrderInput): string {
     const address =
       customer?.addresses.find((a) => a.id === input.addressId) ??
       customer?.addresses.find((a) => a.isDefault);
+    const shipTo = input.addressText ?? address?.text ?? '';
     const at = nowThai();
     const shippingFee = orderShipping(db, {
       channel: input.channel,
       carrierId: input.carrierId,
-      address: address?.text ?? '',
+      address: shipTo,
       productIds: input.lines.filter((l) => l.qty > 0).map((l) => l.productId),
     }).fee;
     const order: MockOrder = {
@@ -190,8 +193,9 @@ export function createOrder(input: OrderInput): string {
       roundDate: input.roundDate,
       customerId: input.customerId,
       customerName: customer?.name ?? '-',
+      recipientName: address?.name,
       phone: address?.phone ?? customer?.phone ?? '-',
-      address: address?.text ?? '',
+      address: shipTo,
       billing: input.billing,
       lines: input.lines.filter((l) => l.qty > 0),
       shippingFee,
@@ -248,6 +252,7 @@ export function updateOrder(orderNumber: string, edit: OrderEdit) {
       if (address && address.text !== o.address) {
         o.address = address.text;
         o.phone = address.phone;
+        o.recipientName = address.name;
         changes.push('เปลี่ยนที่อยู่จัดส่ง');
       }
       o.lines = edit.lines.filter((l) => l.qty > 0);
@@ -364,6 +369,8 @@ export function createCustomer(
       phone: input.phone,
       billing: input.billing,
       taxId: input.taxId,
+      documentAddress: input.documentAddress,
+      note: input.note,
       regular: true,
       addresses: [{ id: `A-${id}-1`, ...input.address, isDefault: true }],
     });

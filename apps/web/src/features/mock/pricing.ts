@@ -4,7 +4,7 @@ import type { Channel } from '@sahasa/shared';
  * Price and shipping rules from "Project Detail.xlsx › ราคาสินค้า" (sheetRow = row in that sheet).
  * Decisions taken with poom on 2026-11-23 where the sheet is silent:
  * - Line/Facebook/Shopee/TikTok sell tofu from 10 pieces up (10–19 = 35)
- * - หน้าร้าน and โทร use the Line/Facebook prices; หน้าร้าน has no shipping fee
+ * - หน้าร้าน and อื่นๆ use the Line/Facebook prices; หน้าร้าน has no shipping fee
  * - "ค่าส่งน้ำจิ้ม 30" applies to orders with sauce only
  * - "ลูกค้าส่ง NoVat" 23 / 22 are two wholesale customer groups (A / B)
  * - Lazada outside กทม./ภาคใต้ is not in the sheet: assumed 100 like Line/Facebook
@@ -58,7 +58,7 @@ export interface ShippingRule {
 export const TOFU_ID = 'PRD-001';
 export const SAUCE_ID = 'PRD-002';
 
-const LINE_LIKE: Channel[] = ['line', 'facebook', 'phone', 'storefront'];
+const LINE_LIKE: Channel[] = ['line', 'facebook', 'other', 'storefront'];
 
 export const DEFAULT_PRICE_RULES: PriceRule[] = [
   {
@@ -187,7 +187,7 @@ export const DEFAULT_SHIPPING_RULES: ShippingRule[] = [
     id: 'S13',
     sheetRow: 13,
     condition: 'ค่าส่ง กทม. ภาคใต้  (ช่องทางLine ,Facebook , Lazada )',
-    channels: ['line', 'facebook', 'phone', 'lazada'],
+    channels: ['line', 'facebook', 'other', 'lazada'],
     region: 'bkk_south',
     sauceOnly: false,
     fee: 50,
@@ -196,7 +196,7 @@ export const DEFAULT_SHIPPING_RULES: ShippingRule[] = [
     id: 'S14',
     sheetRow: 14,
     condition: 'ค่าส่ง ภาคเหนือ/ อีสาน/ กลาง (ช่องทางLine ,Facebook )',
-    channels: ['line', 'facebook', 'phone', 'lazada'],
+    channels: ['line', 'facebook', 'other', 'lazada'],
     region: 'other',
     sauceOnly: false,
     fee: 100,

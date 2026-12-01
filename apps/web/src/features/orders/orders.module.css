@@ -2,3 +2,15 @@
 .floatingAction {
   box-shadow: var(--mantine-shadow-lg);
 }
+
+/* Cutoff note under the delivery date: always one line, font shrinks on narrow cards */
+.cutoffLine {
+  container-type: inline-size;
+}
+
+.cutoffText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: min(var(--mantine-font-size-xs), 3.2cqi);
+}

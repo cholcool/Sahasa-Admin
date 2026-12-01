@@ -44,7 +44,7 @@ import type {
   PlatformName,
 } from './types';
 
-export const MOCK_DB_VERSION = 7;
+export const MOCK_DB_VERSION = 10;
 
 export const DEFAULT_SETTINGS: MockSettings = {
   seed: 20261101,
@@ -83,9 +83,16 @@ function address(rng: Rng, southOnly: boolean): string {
   return `${rng.int(1, 299)}/${rng.int(1, 99)} ${rng.pick(ROADS)} ${area}`;
 }
 
+/** Customer notes; some carry a temporary delivery address that staff can pick for one order */
+const CUSTOMER_NOTES = [
+  'ช่วงปรับปรุงร้าน ส่งที่ 45/2 ถ.ราษฎร์อุทิศ ต.หาดใหญ่ อ.หาดใหญ่ จ.สงขลา 90110',
+  'โทรแจ้งก่อนส่งทุกครั้ง · รับของได้ 8:00–16:00',
+  'วันเสาร์ส่งที่บ้าน 9/1 ม.3 ต.คอหงส์ อ.หาดใหญ่ จ.สงขลา 90110',
+];
+
 function generateCustomers(rng: Rng): MockCustomer[] {
   const customers: MockCustomer[] = [];
-  const manual: Channel[] = ['line', 'line', 'facebook', 'phone', 'storefront'];
+  const manual: Channel[] = ['line', 'line', 'facebook', 'other', 'storefront'];
   SHOP_NAMES.forEach((name, i) => {
     const priceGroup: PriceGroup | undefined = SHOP_PRICE_GROUPS[name];
     const isCompany = /^(บจก\.|หจก\.|บริษัท)/.test(name);
@@ -96,7 +103,7 @@ function generateCustomers(rng: Rng): MockCustomer[] {
     customers.push({
       id: `C-${String(i + 1).padStart(4, '0')}`,
       name,
-      channel: priceGroup ? rng.pick(['line', 'phone'] as const) : rng.pick(manual),
+      channel: priceGroup ? rng.pick(['line', 'other'] as const) : rng.pick(manual),
       phone: tel,
       billing,
       // A couple of VAT customers without a tax ID show the "missing tax ID" error in accounting
@@ -106,6 +113,11 @@ function generateCustomers(rng: Rng): MockCustomer[] {
           : undefined,
       regular: true,
       priceGroup,
+      // Companies mail invoices to the accounts office; every 4th shop has a note
+      documentAddress: isCompany
+        ? `ฝ่ายบัญชี ${name} · ตู้ ปณ. ${100 + i} ปณ.หาดใหญ่ จ.สงขลา 90110`
+        : undefined,
+      note: i % 4 === 0 ? CUSTOMER_NOTES[(i / 4) % CUSTOMER_NOTES.length] : undefined,
       addresses: Array.from({ length: addrCount }, (_, j) => ({
         id: `A-${i + 1}-${j + 1}`,
         name: j === 0 ? name : `${rng.pick(FIRST_NAMES)} (สาขา ${j + 1})`,
@@ -452,6 +464,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
     roundDate,
     customerId: customer.id,
     customerName: customer.name,
+    recipientName: addr?.name,
     phone: addr?.phone ?? customer.phone,
     address: addr?.text ?? '',
     billing: customer.billing,
@@ -492,7 +505,7 @@ export function channelText(channel: Channel): string {
     line: 'Line',
     facebook: 'Facebook',
     storefront: 'หน้าร้าน',
-    phone: 'โทร',
+    other: 'อื่นๆ',
   };
   return labels[channel];
 }

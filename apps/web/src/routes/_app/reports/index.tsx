@@ -1,12 +1,11 @@
 import { SimpleGrid, Stack, Table, Text } from '@mantine/core';
-import { CHANNELS } from '@sahasa/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { ColumnChart } from '@/components/ui/ColumnChart';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { StatGrid } from '@/components/ui/StatCard';
 import { useMockDb } from '@/features/mock/store';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ReportFilters, useReportFilter } from '@/features/reports/components/ReportFilters';
 import { applyReportFilter } from '@/features/reports/report-filter';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
@@ -47,7 +46,7 @@ function SalesReportPage() {
     muted: d >= today,
   }));
 
-  const byChannel = CHANNELS.map((c) => {
+  const byChannel = CHANNEL_DISPLAY_ORDER.map((c) => {
     const list = sold.filter((o) => o.channel === c);
     return {
       channel: CHANNEL_LABEL_TH[c],

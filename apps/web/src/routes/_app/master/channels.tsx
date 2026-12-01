@@ -20,16 +20,13 @@ interface ChannelRow {
 }
 
 const CHANNELS: ChannelRow[] = [
+  { name: 'Line', type: 'Manual', needsPaymentCheck: true },
+  { name: 'Facebook', type: 'Manual', needsPaymentCheck: true },
+  { name: 'หน้าร้าน', type: 'Manual', needsPaymentCheck: true },
   {
     name: 'Shopee',
     type: 'Marketplace',
     api: { label: 'Shopee API', color: 'green' },
-    needsPaymentCheck: false,
-  },
-  {
-    name: 'TikTok Shop',
-    type: 'Marketplace',
-    api: { label: 'รอเชื่อมต่อ', color: 'gray' },
     needsPaymentCheck: false,
   },
   {
@@ -38,10 +35,13 @@ const CHANNELS: ChannelRow[] = [
     api: { label: 'Lazada API', color: 'green' },
     needsPaymentCheck: false,
   },
-  { name: 'Line', type: 'Manual', needsPaymentCheck: true },
-  { name: 'Facebook', type: 'Manual', needsPaymentCheck: true },
-  { name: 'หน้าร้าน', type: 'Manual', needsPaymentCheck: true },
-  { name: 'โทร', type: 'Manual', needsPaymentCheck: true },
+  {
+    name: 'TikTok Shop',
+    type: 'Marketplace',
+    api: { label: 'รอเชื่อมต่อ', color: 'gray' },
+    needsPaymentCheck: false,
+  },
+  { name: 'อื่นๆ', type: 'Manual', needsPaymentCheck: true },
 ];
 
 function ChannelsPage() {

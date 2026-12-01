@@ -35,7 +35,7 @@ export function statusCounts(orders: MockOrder[]): Record<OrderStatus | 'all', n
 }
 
 function zeroByChannel(): Record<Channel, number> {
-  return { shopee: 0, lazada: 0, tiktok: 0, line: 0, facebook: 0, storefront: 0, phone: 0 };
+  return { shopee: 0, lazada: 0, tiktok: 0, line: 0, facebook: 0, storefront: 0, other: 0 };
 }
 
 export function countByChannel(orders: MockOrder[]): Record<Channel, number> {

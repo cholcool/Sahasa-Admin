@@ -1,24 +1,27 @@
 import {
   Badge,
-  Divider,
   Group,
   Radio,
   ScrollArea,
-  SegmentedControl,
   Select,
-  SimpleGrid,
   Stack,
   Text,
   Textarea,
   TextInput,
-  Title,
+  SimpleGrid,
 } from '@mantine/core';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { createCustomer } from '@/features/mock/actions';
-import type { Billing, MockAddress, MockCustomer } from '@/features/mock/types';
+import type { MockAddress, MockCustomer } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH, MANUAL_CHANNELS } from '@/features/orders/labels';
+import {
+  SHIP_TO_SOURCES,
+  shipToLabel,
+  shipToText,
+  type ShipToSource,
+} from '@/features/orders/ship-to';
 
 interface ModalProps {
   opened: boolean;
@@ -103,18 +106,17 @@ export function NewCustomerModal({
     name: '',
     channel: 'line' as (typeof MANUAL_CHANNELS)[number],
     phone: '',
-    billing: 'NOVAT' as Billing,
-    taxId: '',
     recipient: '',
     recipientPhone: '',
+    taxId: '',
     address: '',
+    documentAddress: '',
+    note: '',
   });
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const valid =
-    form.name.trim() !== '' &&
-    form.phone.trim() !== '' &&
-    form.address.trim() !== '' &&
-    (form.billing === 'NOVAT' || form.taxId.trim() !== '');
+  const valid = [form.name, form.recipient, form.recipientPhone, form.phone, form.address].every(
+    (v) => v.trim() !== '',
+  );
 
   return (
     <ConfirmModal
@@ -124,34 +126,51 @@ export function NewCustomerModal({
       confirmLabel="บันทึกและเลือกลูกค้า"
       doneMessage="สร้างลูกค้าใหม่แล้ว"
       confirmDisabled={!valid}
-      size="xl"
       onConfirm={() => {
         const id = createCustomer({
           name: form.name.trim(),
           channel: form.channel,
           phone: form.phone.trim(),
-          billing: form.billing,
-          taxId: form.billing === 'VAT' ? form.taxId.trim() : undefined,
+          // Bill type is no longer asked when creating a customer; new customers start as NOVAT
+          billing: 'NOVAT',
+          taxId: form.taxId.trim() || undefined,
+          documentAddress: form.documentAddress.trim() || undefined,
+          note: form.note.trim() || undefined,
           address: {
-            name: form.recipient.trim() || form.name.trim(),
-            phone: form.recipientPhone.trim() || form.phone.trim(),
+            name: form.recipient.trim(),
+            phone: form.recipientPhone.trim(),
             text: form.address.trim(),
           },
         });
         onCreated(id);
       }}
     >
-      <Title order={5}>ข้อมูลลูกค้า</Title>
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+      {/* Compact: two columns on wider screens (reading order stays left→right), addresses full width */}
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" verticalSpacing="xs">
         <TextInput
-          label="ชื่อลูกค้า / ร้าน"
+          label="ชื่อติดต่อ"
           withAsterisk
           placeholder="เช่น ร้านเจ๊หมวย"
           value={form.name}
           onChange={(e) => set({ name: e.currentTarget.value })}
         />
+        <TextInput
+          label="ชื่อผู้รับ"
+          withAsterisk
+          value={form.recipient}
+          onChange={(e) => set({ recipient: e.currentTarget.value })}
+        />
+        <TextInput
+          label="เบอร์ผู้รับ"
+          withAsterisk
+          placeholder="08x-xxx-xxxx"
+          value={form.recipientPhone}
+          onChange={(e) => set({ recipientPhone: e.currentTarget.value })}
+        />
         <Select
           label="ช่องทางหลัก"
+          withAsterisk
+          allowDeselect={false}
           data={MANUAL_CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
           value={form.channel}
           onChange={(v) => set({ channel: MANUAL_CHANNELS.find((c) => c === v) ?? 'line' })}
@@ -162,46 +181,43 @@ export function NewCustomerModal({
           placeholder="08x-xxx-xxxx"
           value={form.phone}
           onChange={(e) => set({ phone: e.currentTarget.value })}
-        />
-      </SimpleGrid>
-      <Divider />
-      <Title order={5}>การออกบิล</Title>
-      <SegmentedControl
-        data={['NOVAT', 'VAT']}
-        value={form.billing}
-        onChange={(v) => set({ billing: v === 'VAT' ? 'VAT' : 'NOVAT' })}
-        w="fit-content"
-      />
-      {form.billing === 'VAT' && (
-        <TextInput
-          label="เลขประจำตัวผู้เสียภาษี"
-          withAsterisk
-          placeholder="13 หลัก"
-          value={form.taxId}
-          onChange={(e) => set({ taxId: e.currentTarget.value })}
-        />
-      )}
-      <Divider />
-      <Title order={5}>ที่อยู่จัดส่ง</Title>
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput
-          label="ชื่อผู้รับ"
-          placeholder="ถ้าว่างใช้ชื่อลูกค้า"
-          value={form.recipient}
-          onChange={(e) => set({ recipient: e.currentTarget.value })}
-        />
-        <TextInput
-          label="เบอร์ผู้รับ"
-          placeholder="ถ้าว่างใช้เบอร์ลูกค้า"
-          value={form.recipientPhone}
-          onChange={(e) => set({ recipientPhone: e.currentTarget.value })}
+          style={{ gridColumn: '1 / -1' }}
         />
         <Textarea
-          label="ที่อยู่"
+          label="ที่อยู่จัดส่ง"
           withAsterisk
+          autosize
+          minRows={2}
+          maxRows={4}
           placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์"
           value={form.address}
           onChange={(e) => set({ address: e.currentTarget.value })}
+          style={{ gridColumn: '1 / -1' }}
+        />
+        <TextInput
+          label="เลขประจำตัวผู้เสียภาษี"
+          placeholder="13 หลัก"
+          value={form.taxId}
+          onChange={(e) => set({ taxId: e.currentTarget.value })}
+          style={{ gridColumn: '1 / -1' }}
+        />
+        <Textarea
+          label="ที่อยู่จัดส่งเอกสาร"
+          autosize
+          minRows={2}
+          maxRows={4}
+          placeholder="ถ้าว่างใช้ที่อยู่จัดส่ง"
+          value={form.documentAddress}
+          onChange={(e) => set({ documentAddress: e.currentTarget.value })}
+          style={{ gridColumn: '1 / -1' }}
+        />
+        <Textarea
+          label="หมายเหตุ"
+          autosize
+          minRows={1}
+          maxRows={3}
+          value={form.note}
+          onChange={(e) => set({ note: e.currentTarget.value })}
           style={{ gridColumn: '1 / -1' }}
         />
       </SimpleGrid>
@@ -209,52 +225,61 @@ export function NewCustomerModal({
   );
 }
 
-/** Modal · ที่อยู่จัดส่ง */
+/** Modal · ที่อยู่จัดส่ง: pick shipping address, document address or note for this order */
 export function AddressPickerModal({
   opened,
   onClose,
-  customerName,
-  addresses,
-  initialId,
+  customer,
+  shipping,
+  initial,
   onSelect,
 }: ModalProps & {
-  customerName: string;
-  addresses: MockAddress[];
-  initialId?: string;
-  onSelect: (id: string) => void;
+  customer: MockCustomer;
+  /** The customer's default shipping address */
+  shipping: MockAddress | undefined;
+  initial: ShipToSource;
+  onSelect: (source: ShipToSource) => void;
 }) {
-  const [value, setValue] = useState(initialId ?? addresses[0]?.id ?? '');
+  const [value, setValue] = useState<ShipToSource>(initial);
   return (
     <ConfirmModal
       opened={opened}
       onClose={onClose}
-      title={`ที่อยู่จัดส่ง · ${customerName}`}
+      title={`ที่อยู่จัดส่ง · ${customer.name}`}
       confirmLabel="ใช้ที่อยู่นี้"
       doneMessage="เปลี่ยนที่อยู่จัดส่งแล้ว"
       onConfirm={() => onSelect(value)}
     >
-      <Radio.Group value={value} onChange={setValue}>
+      <Radio.Group
+        value={value}
+        onChange={(v) => setValue(SHIP_TO_SOURCES.find((s) => s === v) ?? 'shipping')}
+      >
         <Stack gap="xs">
-          {addresses.map((a) => (
-            <Radio.Card key={a.id} value={a.id} p="sm" radius="md">
-              <Group wrap="nowrap" align="flex-start">
-                <Radio.Indicator />
-                <div>
-                  <Group gap={6}>
-                    <Text fw={600}>{a.name}</Text>
-                    {a.isDefault && (
-                      <Badge size="xs" variant="light">
-                        ค่าเริ่มต้น
-                      </Badge>
-                    )}
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    {a.text} · {a.phone}
-                  </Text>
-                </div>
-              </Group>
-            </Radio.Card>
-          ))}
+          {SHIP_TO_SOURCES.map((source) => {
+            const text = shipToText(source, customer, shipping);
+            return (
+              <Radio.Card key={source} value={source} p="sm" radius="md" disabled={!text}>
+                <Group wrap="nowrap" align="flex-start">
+                  <Radio.Indicator disabled={!text} />
+                  <div>
+                    <Group gap={6}>
+                      <Text fw={600} size="sm">
+                        {shipToLabel(source)}
+                      </Text>
+                      {source === 'shipping' && (
+                        <Badge size="xs" variant="light">
+                          ค่าเริ่มต้น
+                        </Badge>
+                      )}
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                      {text ?? 'ไม่มีข้อมูล'}
+                    </Text>
+                  </div>
+                </Group>
+              </Radio.Card>
+            );
+          })}
         </Stack>
       </Radio.Group>
     </ConfirmModal>

@@ -12,7 +12,6 @@ import {
   ThemeIcon,
 } from '@mantine/core';
 import { IconAlertTriangle, IconCash, IconPlugConnectedX, IconTag } from '@tabler/icons-react';
-import { CHANNELS } from '@sahasa/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -21,7 +20,7 @@ import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryMod
 import { nowThai } from '@/features/mock/actions';
 import { useMockDb } from '@/features/mock/store';
 import type { MockDb, MockOrder } from '@/features/mock/types';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { dayjs, formatThaiDate } from '@/lib/dayjs';
 import { notifyDone } from '@/lib/notify';
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
@@ -132,7 +131,9 @@ function buildNotices(db: MockDb, now: string): Notice[] {
     .toSorted()
     .at(-1);
   if (lastAwaiting) {
-    const by = CHANNELS.map((c) => [c, awaiting.filter((o) => o.channel === c).length] as const)
+    const by = CHANNEL_DISPLAY_ORDER.map(
+      (c) => [c, awaiting.filter((o) => o.channel === c).length] as const,
+    )
       .filter(([, n]) => n > 0)
       .map(([c, n]) => `${CHANNEL_LABEL_TH[c]} ${n}`)
       .join(' · ');

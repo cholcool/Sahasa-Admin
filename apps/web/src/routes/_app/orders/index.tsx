@@ -1,7 +1,6 @@
 import { Affix, Alert, Badge, Button, Group, Paper, Select, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
-  CHANNELS,
   channelSchema,
   ORDER_STATUSES,
   ORDER_STATUS_LABEL_TH,
@@ -20,10 +19,15 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { OrderMobileCard } from '@/features/orders/components/OrderMobileCard';
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
-import { CHANNEL_LABEL_TH, DELIVERY_STATE, PAYMENT_STATE } from '@/features/orders/labels';
+import {
+  CHANNEL_DISPLAY_ORDER,
+  CHANNEL_LABEL_TH,
+  DELIVERY_STATE,
+  PAYMENT_STATE,
+} from '@/features/orders/labels';
 import { filterOrders } from '@/features/orders/filter-orders';
 import { confirmOrders } from '@/features/mock/actions';
-import { carrierName, roundChoices, roundLabel, statusCounts } from '@/features/mock/selectors';
+import { carrierName, roundLabel, statusCounts } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
@@ -40,7 +44,6 @@ function OrderListPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [selected, setSelected] = useState<MockOrder[]>([]);
-  const [round, setRound] = useState<string | null>(null);
   const [carrier, setCarrier] = useState<string | null>(null);
   const db = useMockDb();
   const [bulkOpened, bulk] = useDisclosure(false);
@@ -51,9 +54,7 @@ function OrderListPage() {
 
   // TODO: switch to useQuery(orderListQuery(search)) once the orders API returns data
   const { records, counts } = useMemo(() => {
-    const extra = db.orders.filter(
-      (o) => (!round || o.roundDate === round) && (!carrier || o.carrierId === carrier),
-    );
+    const extra = db.orders.filter((o) => !carrier || o.carrierId === carrier);
     const matched = filterOrders(extra, { ...search, status: undefined });
     return {
       counts: statusCounts(matched),
@@ -62,7 +63,7 @@ function OrderListPage() {
         : matched
       ).toSorted((a, b) => b.orderedAt.localeCompare(a.orderedAt)),
     };
-  }, [db.orders, search, round, carrier]);
+  }, [db.orders, search, carrier]);
   const pageRecords = records.slice(
     (search.page - 1) * search.pageSize,
     search.page * search.pageSize,
@@ -74,7 +75,6 @@ function OrderListPage() {
     search.status ||
     search.orderDateFrom ||
     search.orderDateTo ||
-    round ||
     carrier,
   );
   const today = todayIso();
@@ -91,7 +91,7 @@ function OrderListPage() {
           <Group grow preventGrowOverflow={false} wrap="wrap">
             <SearchInput
               miw={240}
-              placeholder="ค้นหาเลข Order, ชื่อลูกค้า, เบอร์โทร"
+              placeholder="ค้นหาเลข Order, ชื่อติดต่อ, เบอร์โทร"
               aria-label="ค้นหา Order"
               value={search.q ?? ''}
               onSearch={(v) => setSearch({ q: v || undefined })}
@@ -100,7 +100,7 @@ function OrderListPage() {
               placeholder="ทุกช่องทาง"
               aria-label="ช่องทางการขาย"
               clearable
-              data={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
+              data={CHANNEL_DISPLAY_ORDER.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
               value={search.channel ?? null}
               onChange={(v) => setSearch({ channel: channelSchema.safeParse(v).data })}
             />
@@ -134,20 +134,6 @@ function OrderListPage() {
                 if (from && to) setSearch({ orderDateFrom: from, orderDateTo: to });
                 else if (!from && !to)
                   setSearch({ orderDateFrom: undefined, orderDateTo: undefined });
-              }}
-            />
-            <Select
-              placeholder="ทุกรอบส่ง"
-              aria-label="รอบส่ง"
-              clearable
-              data={roundChoices(db, today, 3, 4).map((d) => ({
-                value: d,
-                label: `${roundLabel(d, today)} 12:00`,
-              }))}
-              value={round}
-              onChange={(v) => {
-                setRound(v);
-                setSearch({});
               }}
             />
             <Select
@@ -188,7 +174,6 @@ function OrderListPage() {
                   color="gray"
                   leftSection={<IconFilterOff size={14} />}
                   onClick={() => {
-                    setRound(null);
                     setCarrier(null);
                     setSearch({
                       q: undefined,

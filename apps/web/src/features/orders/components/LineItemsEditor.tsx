@@ -3,16 +3,19 @@ import {
   Combobox,
   Group,
   NumberInput,
+  Paper,
   Stack,
   Table,
   Text,
   TextInput,
   useCombobox,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconSearch, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { lineTotal } from '@/features/orders/order-math';
 import { formatBaht, formatNumber } from '@/lib/format';
+import { MOBILE_QUERY } from '@/components/ui/ResponsiveDataTable';
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
 
 /** Product choice for the editor, priced for the order's channel */
@@ -51,6 +54,7 @@ export function LineItemsEditor({
 }: LineItemsEditorProps) {
   const [query, setQuery] = useState('');
   const combobox = useCombobox();
+  const isMobile = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
   const q = query.trim().toLowerCase();
   const options = products.filter(
     (p) => !q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q),
@@ -120,63 +124,25 @@ export function LineItemsEditor({
         </Combobox>
       )}
 
-      <ResponsiveTable minWidth={560} verticalSpacing="sm">
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>สินค้า</Table.Th>
-            <Table.Th ta="center">จำนวน</Table.Th>
-            <Table.Th ta="right">ราคา/หน่วย (฿)</Table.Th>
-            <Table.Th ta="right">รวม (฿)</Table.Th>
-            <Table.Th w={40} />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
+      {isMobile ? (
+        // Mobile: one compact card per line, qty / price / total share a single row
+        <Stack gap="xs">
           {lines.length === 0 && (
-            <Table.Tr>
-              <Table.Td colSpan={5}>
-                <Text c="dimmed" ta="center" py="md">
-                  ยังไม่มีสินค้า · พิมพ์ค้นหาด้านบนเพื่อเพิ่ม
-                </Text>
-              </Table.Td>
-            </Table.Tr>
+            <Text c="dimmed" ta="center" size="sm" py="md">
+              ยังไม่มีสินค้า · พิมพ์ค้นหาด้านบนเพื่อเพิ่ม
+            </Text>
           )}
           {lines.map((l) => (
-            <Table.Tr key={l.productId}>
-              <Table.Td>
-                <Text fw={600} size="sm">
-                  {l.name}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {l.productId} · {l.unit} · ราคาตั้ง {formatBaht(l.basePrice)}
-                </Text>
-              </Table.Td>
-              <Table.Td w={130}>
-                <NumberInput
-                  min={1}
-                  value={l.qty}
-                  disabled={disabled}
-                  onChange={(v) => update(l.productId, { qty: Number(v) || 0 })}
-                />
-              </Table.Td>
-              <Table.Td w={140}>
-                {editablePrice ? (
-                  <NumberInput
-                    min={0}
-                    value={l.price}
-                    disabled={disabled}
-                    onChange={(v) => update(l.productId, { price: Number(v) || 0 })}
-                    // Orange border when the price differs from the list price
-                    error={l.price !== l.basePrice ? ' ' : undefined}
-                    styles={{ input: { textAlign: 'right' } }}
-                  />
-                ) : (
-                  <Text ta="right">{formatNumber(l.price)}</Text>
-                )}
-              </Table.Td>
-              <Table.Td ta="right" fw={600}>
-                {formatNumber(lineTotal(l))}
-              </Table.Td>
-              <Table.Td>
+            <Paper key={l.productId} withBorder radius="md" p="sm">
+              <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+                <div>
+                  <Text fw={600} size="sm">
+                    {l.name}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {l.productId} · {l.unit} · ราคาตั้ง {formatBaht(l.basePrice)}
+                  </Text>
+                </div>
                 {!disabled && (
                   <ActionIcon
                     variant="subtle"
@@ -187,11 +153,128 @@ export function LineItemsEditor({
                     <IconTrash size={16} />
                   </ActionIcon>
                 )}
-              </Table.Td>
-            </Table.Tr>
+              </Group>
+              <Group wrap="nowrap" gap="xs" align="flex-end" mt="xs">
+                <NumberInput
+                  label="จำนวน"
+                  size="xs"
+                  hideControls
+                  min={1}
+                  value={l.qty}
+                  disabled={disabled}
+                  onChange={(v) => update(l.productId, { qty: Number(v) || 0 })}
+                  style={{ flex: 1, minWidth: 0 }}
+                  styles={{ input: { textAlign: 'center' } }}
+                />
+                {editablePrice ? (
+                  <NumberInput
+                    label="ราคา/หน่วย"
+                    size="xs"
+                    hideControls
+                    min={0}
+                    value={l.price}
+                    disabled={disabled}
+                    onChange={(v) => update(l.productId, { price: Number(v) || 0 })}
+                    error={l.price !== l.basePrice ? ' ' : undefined}
+                    style={{ flex: 1, minWidth: 0 }}
+                    styles={{ input: { textAlign: 'right' }, error: { display: 'none' } }}
+                  />
+                ) : (
+                  <div style={{ flex: 1 }}>
+                    <Text size="xs" c="dimmed">
+                      ราคา/หน่วย
+                    </Text>
+                    <Text size="sm" ta="right">
+                      {formatNumber(l.price)}
+                    </Text>
+                  </div>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Text size="xs" c="dimmed" ta="right">
+                    รวม (฿)
+                  </Text>
+                  <Text fw={700} ta="right" lh="30px">
+                    {formatNumber(lineTotal(l))}
+                  </Text>
+                </div>
+              </Group>
+            </Paper>
           ))}
-        </Table.Tbody>
-      </ResponsiveTable>
+        </Stack>
+      ) : (
+        <ResponsiveTable minWidth={560} verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>สินค้า</Table.Th>
+              <Table.Th ta="center">จำนวน</Table.Th>
+              <Table.Th ta="right">ราคา/หน่วย (฿)</Table.Th>
+              <Table.Th ta="right">รวม (฿)</Table.Th>
+              <Table.Th w={40} />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {lines.length === 0 && (
+              <Table.Tr>
+                <Table.Td colSpan={5}>
+                  <Text c="dimmed" ta="center" py="md">
+                    ยังไม่มีสินค้า · พิมพ์ค้นหาด้านบนเพื่อเพิ่ม
+                  </Text>
+                </Table.Td>
+              </Table.Tr>
+            )}
+            {lines.map((l) => (
+              <Table.Tr key={l.productId}>
+                <Table.Td>
+                  <Text fw={600} size="sm">
+                    {l.name}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {l.productId} · {l.unit} · ราคาตั้ง {formatBaht(l.basePrice)}
+                  </Text>
+                </Table.Td>
+                <Table.Td w={130}>
+                  <NumberInput
+                    min={1}
+                    value={l.qty}
+                    disabled={disabled}
+                    onChange={(v) => update(l.productId, { qty: Number(v) || 0 })}
+                  />
+                </Table.Td>
+                <Table.Td w={140}>
+                  {editablePrice ? (
+                    <NumberInput
+                      min={0}
+                      value={l.price}
+                      disabled={disabled}
+                      onChange={(v) => update(l.productId, { price: Number(v) || 0 })}
+                      // Orange border when the price differs from the list price
+                      error={l.price !== l.basePrice ? ' ' : undefined}
+                      styles={{ input: { textAlign: 'right' } }}
+                    />
+                  ) : (
+                    <Text ta="right">{formatNumber(l.price)}</Text>
+                  )}
+                </Table.Td>
+                <Table.Td ta="right" fw={600}>
+                  {formatNumber(lineTotal(l))}
+                </Table.Td>
+                <Table.Td>
+                  {!disabled && (
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      aria-label="ลบสินค้า"
+                      onClick={() => onChange(lines.filter((x) => x.productId !== l.productId))}
+                    >
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </ResponsiveTable>
+      )}
     </Stack>
   );
 }

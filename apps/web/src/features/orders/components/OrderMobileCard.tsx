@@ -11,7 +11,7 @@ import { OrderStatusBadge } from './OrderStatusBadge';
 
 /**
  * Compact order card for the order list on mobile (4 short lines instead of one line per column):
- * number + status · customer + channel · total + payment · round and carrier,
+ * number + status · contact + channel (recipient below) · total + payment · round and carrier,
  * with the items and quantities in a narrow right-aligned column under the status.
  * Order date and delivery state are left out; they are on the order page.
  * Tapping anywhere on the card opens the order (the selection checkbox stays separate).
@@ -39,13 +39,21 @@ export function OrderMobileCard({ order, today }: { order: MockOrder; today: str
       </Group>
       <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
         <Stack gap={4} className={classes.details}>
-          <Text size="sm" truncate>
-            {order.customerName}
-            <Text span size="xs" c="dimmed">
-              {' · '}
-              {CHANNEL_LABEL_TH[order.channel]}
+          {/* Contact name + channel, then the recipient on its own short line */}
+          <div>
+            <Text size="sm" truncate>
+              {order.customerName}
+              <Text span size="xs" c="dimmed">
+                {' · '}
+                {CHANNEL_LABEL_TH[order.channel]}
+              </Text>
             </Text>
-          </Text>
+            {order.recipientName && (
+              <Text size="xs" c="dimmed" truncate>
+                ผู้รับ: {order.recipientName}
+              </Text>
+            )}
+          </div>
           <Group gap={6} wrap="nowrap">
             <Text fw={700} size="sm">
               {formatBaht(order.total)}

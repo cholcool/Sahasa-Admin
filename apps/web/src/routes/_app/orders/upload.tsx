@@ -36,7 +36,7 @@ const ISSUES: UploadIssue[] = [
   { row: 12, platform: 'Facebook', column: 'สินค้า', problem: 'ไม่พบรหัสสินค้า "TOFU-20"', type: 'err' },
   {
     row: 19,
-    platform: 'โทร',
+    platform: 'อื่นๆ',
     column: 'รอบส่ง',
     problem: 'วันที่ส่งเป็นวันหยุด (อา. 16 พ.ย.)',
     type: 'err',

@@ -19,7 +19,7 @@ INSERT IGNORE INTO channels (code, name, kind, default_billing, show_on_dashboar
   ('line',       'LINE',     'manual',      'NOVAT', 1, 4, 1),
   ('facebook',   'Facebook', 'manual',      'NOVAT', 1, 5, 1),
   ('storefront', 'หน้าร้าน',  'manual',      'NOVAT', 1, 6, 1),
-  ('phone',      'โทรสั่ง',   'manual',      'NOVAT', 1, 7, 1);
+  ('other',      'อื่นๆ',     'manual',      'NOVAT', 1, 7, 1);
 
 -- ───────── Products: tofu is sold and priced per ชิ้น, sauce per ชุด ─────────
 INSERT IGNORE INTO products (id, code, name, short_name, kind, unit, list_price, sort_order, is_active) VALUES
@@ -51,12 +51,12 @@ INSERT IGNORE INTO price_rules (id, product_id, price_group_id, min_qty, unit_pr
 -- หน้าร้าน and โทร use the Line/Facebook prices (decided with poom, A2).
 INSERT IGNORE INTO price_rule_channels (price_rule_id, channel_code) VALUES
   (1, 'lazada'),
-  (2, 'line'), (2, 'facebook'), (2, 'phone'), (2, 'storefront'), (2, 'shopee'), (2, 'tiktok'),
+  (2, 'line'), (2, 'facebook'), (2, 'other'), (2, 'storefront'), (2, 'shopee'), (2, 'tiktok'),
   (3, 'shopee'),
-  (4, 'line'), (4, 'facebook'), (4, 'phone'), (4, 'storefront'),
+  (4, 'line'), (4, 'facebook'), (4, 'other'), (4, 'storefront'),
   (5, 'shopee'),
-  (6, 'line'), (6, 'facebook'), (6, 'phone'), (6, 'storefront'),
-  (11, 'shopee'), (11, 'lazada'), (11, 'tiktok'), (11, 'line'), (11, 'facebook'), (11, 'storefront'), (11, 'phone');
+  (6, 'line'), (6, 'facebook'), (6, 'other'), (6, 'storefront'),
+  (11, 'shopee'), (11, 'lazada'), (11, 'tiktok'), (11, 'line'), (11, 'facebook'), (11, 'storefront'), (11, 'other');
 
 -- ───────── Regions and provinces (Q3: กทม. ปริมณฑล ภาคใต้ = 50, other = 100) ─────────
 INSERT IGNORE INTO regions (id, code, name) VALUES
@@ -86,9 +86,9 @@ INSERT IGNORE INTO shipping_rules (id, name, region_id, sauce_only, fee, effecti
 
 -- หน้าร้าน has no shipping fee, so it has no shipping rule rows.
 INSERT IGNORE INTO shipping_rule_channels (shipping_rule_id, channel_code) VALUES
-  (1, 'shopee'), (1, 'lazada'), (1, 'tiktok'), (1, 'line'), (1, 'facebook'), (1, 'phone'),
-  (2, 'line'), (2, 'facebook'), (2, 'phone'), (2, 'lazada'),
-  (3, 'line'), (3, 'facebook'), (3, 'phone'), (3, 'lazada'),
+  (1, 'shopee'), (1, 'lazada'), (1, 'tiktok'), (1, 'line'), (1, 'facebook'), (1, 'other'),
+  (2, 'line'), (2, 'facebook'), (2, 'other'), (2, 'lazada'),
+  (3, 'line'), (3, 'facebook'), (3, 'other'), (3, 'lazada'),
   (4, 'shopee'), (4, 'tiktok');
 
 -- ───────── Carriers (Q26, Q28) ─────────

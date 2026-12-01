@@ -47,7 +47,7 @@ describe('filterOrders', () => {
     expect(filterOrders(orders, { q: '0812345678' })).toHaveLength(4);
   });
 
-  it('ค้นหาด้วยชื่อลูกค้าหรือเลข Order', () => {
+  it('ค้นหาด้วยชื่อติดต่อหรือเลข Order', () => {
     expect(numbers(filterOrders(orders, { q: 'ord-2' }))).toEqual(['ORD-2']);
   });
 });

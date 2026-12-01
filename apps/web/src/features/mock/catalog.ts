@@ -82,7 +82,7 @@ export const CHANNEL_WEIGHTS: Record<Channel, number> = {
   line: 17,
   facebook: 9,
   storefront: 9,
-  phone: 7,
+  other: 7,
 };
 
 export const FIRST_NAMES = [

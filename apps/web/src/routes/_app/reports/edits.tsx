@@ -1,5 +1,4 @@
 import { SimpleGrid, Stack, Table, Text } from '@mantine/core';
-import { CHANNELS } from '@sahasa/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { BarList } from '@/components/ui/BarList';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -7,7 +6,7 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { StatGrid } from '@/components/ui/StatCard';
 import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ReportFilters, useReportFilter } from '@/features/reports/components/ReportFilters';
 import { applyReportFilter } from '@/features/reports/report-filter';
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
@@ -36,7 +35,7 @@ function EditsReportPage() {
     .map(([label, value]) => ({ label, value }))
     .toSorted((a, b) => b.value - a.value);
 
-  const byChannel = CHANNELS.map((c) => {
+  const byChannel = CHANNEL_DISPLAY_ORDER.map((c) => {
     const list = orders.filter((o) => o.channel === c);
     const e = list.reduce((s, o) => s + edits(o), 0);
     const x = list.filter((o) => o.status === 'cancelled').length;

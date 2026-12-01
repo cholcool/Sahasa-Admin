@@ -8,15 +8,26 @@ export const CHANNEL_LABEL_TH: Record<Channel, string> = {
   line: 'Line',
   facebook: 'Facebook',
   storefront: 'หน้าร้าน',
-  phone: 'โทร',
+  other: 'อื่นๆ',
 };
+
+/** Order channels are shown in on screen: manual channels first, then marketplaces, then อื่นๆ */
+export const CHANNEL_DISPLAY_ORDER = [
+  'line',
+  'facebook',
+  'storefront',
+  'shopee',
+  'lazada',
+  'tiktok',
+  'other',
+] as const satisfies readonly Channel[];
 
 /** Channels where staff key in orders by hand (create order page) */
 export const MANUAL_CHANNELS = [
   'line',
   'facebook',
   'storefront',
-  'phone',
+  'other',
 ] as const satisfies readonly Channel[];
 
 export type PaymentState = 'platform' | 'awaiting' | 'paid';

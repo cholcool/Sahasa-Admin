@@ -1,9 +1,8 @@
 import { Button, Group, Select } from '@mantine/core';
-import { CHANNELS } from '@sahasa/shared';
 import { IconFileSpreadsheet } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useMockDb } from '@/features/mock/store';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import {
   periodOptions,
   type PeriodOption,
@@ -57,11 +56,13 @@ export function ReportFilters({
           aria-label="ช่วงเวลา"
         />
         <Select
-          data={CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
+          data={CHANNEL_DISPLAY_ORDER.map((c) => ({ value: c, label: CHANNEL_LABEL_TH[c] }))}
           placeholder="ทุกช่องทาง"
           clearable
           value={value.channel}
-          onChange={(v) => onChange({ ...value, channel: CHANNELS.find((c) => c === v) ?? null })}
+          onChange={(v) =>
+            onChange({ ...value, channel: CHANNEL_DISPLAY_ORDER.find((c) => c === v) ?? null })
+          }
           w={150}
           aria-label="ช่องทาง"
         />

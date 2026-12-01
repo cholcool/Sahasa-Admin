@@ -8,7 +8,7 @@ export const CHANNELS = [
   'line',
   'facebook',
   'storefront', // หน้าร้าน
-  'phone', // โทรสั่ง
+  'other', // อื่นๆ
 ] as const;
 
 export const channelSchema = z.enum(CHANNELS);

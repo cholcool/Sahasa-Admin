@@ -48,6 +48,9 @@ export interface MockCustomer {
   phone: string;
   billing: Billing;
   taxId?: string;
+  /** Where invoices/receipts are mailed; falls back to the default shipping address */
+  documentAddress?: string;
+  note?: string;
   addresses: MockAddress[];
   /** Regular customer of a manual channel (orders repeat) vs one-off marketplace buyer */
   regular: boolean;
@@ -107,6 +110,8 @@ export interface MockOrder {
   roundDate: string;
   customerId: string;
   customerName: string;
+  /** Recipient on the shipping address (shown under the contact name) */
+  recipientName?: string;
   phone: string;
   address: string;
   billing: Billing;

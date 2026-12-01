@@ -26,10 +26,10 @@ describe('ราคาเต้าหู้ตาม Project Detail › รา�
     expect(tofu('shopee', 40)).toBe(28);
   });
 
-  it('Line/Facebook (และโทร/หน้าร้าน): 10 ชิ้น 35 · 20–30 ชิ้น 28 · 40 ขึ้นไป 25', () => {
+  it('Line/Facebook (และอื่นๆ/หน้าร้าน): 10 ชิ้น 35 · 20–30 ชิ้น 28 · 40 ขึ้นไป 25', () => {
     expect(tofu('line', 10)).toBe(35);
     expect(tofu('facebook', 30)).toBe(28);
-    expect(tofu('phone', 40)).toBe(25);
+    expect(tofu('other', 40)).toBe(25);
     expect(tofu('storefront', 100)).toBe(25);
   });
 
@@ -47,7 +47,7 @@ describe('ราคาเต้าหู้ตาม Project Detail › รา�
   it('ลูกค้าราคาพิเศษใช้ราคากลุ่มแทนขั้นบันได', () => {
     expect(unitPrice(P, TOFU_ID, 'line', 10, 'franchise')).toBe(24);
     expect(unitPrice(P, TOFU_ID, 'line', 10, 'wholesale_a')).toBe(23);
-    expect(unitPrice(P, TOFU_ID, 'phone', 10, 'wholesale_b')).toBe(22);
+    expect(unitPrice(P, TOFU_ID, 'other', 10, 'wholesale_b')).toBe(22);
     expect(unitPrice(P, TOFU_ID, 'line', 500, 'jfb')).toBe(16);
   });
 

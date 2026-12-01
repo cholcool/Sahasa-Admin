@@ -5,7 +5,7 @@ import { SearchInput } from './SearchInput';
 const meta = {
   title: 'UI/SearchInput',
   component: SearchInput,
-  args: { value: '', onSearch: fn(), placeholder: 'ค้นหาเลข Order, ชื่อลูกค้า', delay: 100 },
+  args: { value: '', onSearch: fn(), placeholder: 'ค้นหาเลข Order, ชื่อติดต่อ', delay: 100 },
 } satisfies Meta<typeof SearchInput>;
 
 export default meta;
@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>;
 
 export const SearchWhileTyping: Story = {
   play: async ({ canvas, args }) => {
-    const input = canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อลูกค้า');
+    const input = canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อติดต่อ');
     await userEvent.type(input, 'ORD-0001');
     // Debounced: reports once with the full text, not per keystroke
     await waitFor(() => expect(args.onSearch).toHaveBeenLastCalledWith('ORD-0001'));
@@ -26,14 +26,14 @@ export const ClearWithButton: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'ล้างคำค้นหา' }));
     await expect(args.onSearch).toHaveBeenCalledWith('');
-    await expect(canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อลูกค้า')).toHaveValue('');
+    await expect(canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อติดต่อ')).toHaveValue('');
   },
 };
 
 export const ClearWithEscape: Story = {
   args: { value: 'สมชาย' },
   play: async ({ canvas, args }) => {
-    const input = canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อลูกค้า');
+    const input = canvas.getByPlaceholderText('ค้นหาเลข Order, ชื่อติดต่อ');
     await userEvent.type(input, '{Escape}');
     await expect(args.onSearch).toHaveBeenCalledWith('');
     await expect(input).toHaveValue('');

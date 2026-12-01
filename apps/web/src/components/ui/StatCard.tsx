@@ -13,16 +13,19 @@ export interface StatItem {
   /** Typed link (route + search) to open when clicked; wins over `to` */
   link?: LinkProps;
   hint?: ReactNode;
+  /** Mantine color name: tints the tile background to set it apart (light/dark aware) */
+  tint?: string;
 }
 
 /** Compact KPI tile: small label with a status dot, then the figure */
-export function StatCard({ label, value, color, to, link, hint }: StatItem) {
+export function StatCard({ label, value, color, to, link, hint, tint }: StatItem) {
   const body = (
     <Paper
       withBorder
       px="sm"
       py={8}
       radius="md"
+      bg={tint ? `var(--mantine-color-${tint}-light)` : undefined}
       className={to || link ? classes.statLink : undefined}
       h="100%"
     >

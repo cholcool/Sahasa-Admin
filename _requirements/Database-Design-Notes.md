@@ -49,6 +49,7 @@
 | Re-sync (SRS 47) | auto 3 ครั้ง ห่างขึ้นทีละ 10 นาที แล้วกดเองได้อีก 2 ครั้ง | `sync_jobs` เก็บ `auto_attempts`, `manual_attempts`, `next_retry_at` |
 | ข้อมูลเก่า (Q31) | ย้ายเข้าระบบได้ | ต้องมีสคริปต์ย้ายและทำความสะอาดข้อมูล (ดูหัวข้อ 3) |
 | TikTok (Q33) | จะเชื่อม แต่ยังไม่มีข้อมูล | ตาราง platform ต้องเป็นแบบกลาง ไม่ผูกกับคอลัมน์ของ Shopee |
+| ช่องทางขาย (2026-12-01) | มี 7 ช่องทางเท่านั้น: Shopee, Lazada, TikTok, Line, Facebook, หน้าร้าน, อื่นๆ (ไม่มี "โทร" แยกแล้ว ให้ใช้ "อื่นๆ") | `channels.code` = `shopee`, `lazada`, `tiktok`, `line`, `facebook`, `storefront`, `other` ตรงกับ `CHANNELS` ใน `packages/shared` · หน้าสร้าง Order Manual เลือกได้ทั้ง 7 ช่องทาง |
 
 ---
 

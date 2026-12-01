@@ -1,6 +1,5 @@
 import { Alert, SimpleGrid, Stack, Text } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { CHANNELS } from '@sahasa/shared';
 import { IconCalendar } from '@tabler/icons-react';
 import { createFileRoute, linkOptions } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -11,7 +10,7 @@ import { RoleViewSwitch } from '@/features/dashboard/components/RoleViewSwitch';
 import { countByChannel, nextCutoff, roundOrders } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import { OrderStatusStats } from '@/features/orders/components/OrderStatusStats';
-import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ordersByChannelOnDateSearch } from '@/features/orders/links';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 
@@ -30,16 +29,17 @@ function AdminDashboardPage() {
   const dayOrders = db.orders.filter((o) => o.orderDate === day);
   const perChannel = countByChannel(dayOrders);
 
-  // Each bar opens the order list filtered to that channel, ordered on the chosen day
-  const byChannel = CHANNELS.map((c) => ({
+  // Fixed display order (manual channels first); each bar opens the order list
+  // filtered to that channel, ordered on the chosen day
+  const byChannel = CHANNEL_DISPLAY_ORDER.map((c) => ({
     label: CHANNEL_LABEL_TH[c],
     value: perChannel[c],
     link: linkOptions({ to: '/orders', search: ordersByChannelOnDateSearch(c, day) }),
-  })).toSorted((a, b) => b.value - a.value);
+  }));
 
   const awaiting = db.orders.filter((o) => o.payment === 'awaiting' && o.status !== 'cancelled');
   const awaitingCounts = countByChannel(awaiting);
-  const awaitingByChannel = CHANNELS.filter((c) => awaitingCounts[c] > 0)
+  const awaitingByChannel = CHANNEL_DISPLAY_ORDER.filter((c) => awaitingCounts[c] > 0)
     .map((c) => `${CHANNEL_LABEL_TH[c]} ${awaitingCounts[c]}`)
     .join(' · ');
   const lastError = db.platformLogs.find((l) => !l.ok);
