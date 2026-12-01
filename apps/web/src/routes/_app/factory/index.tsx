@@ -38,7 +38,7 @@ export const Route = createFileRoute('/_app/factory/')({
   component: FactoryQueuePage,
 });
 
-const selectable = (r: MockOrder) => r.status === 'awaiting_confirm';
+const selectable = (r: MockOrder) => r.status === 'confirmed';
 
 function FactoryQueuePage() {
   const db = useMockDb();
@@ -66,13 +66,13 @@ function FactoryQueuePage() {
     .filter(
       (o) =>
         o.roundDate === round &&
-        (['awaiting_confirm', 'in_production', 'ready_to_ship'].includes(o.status) ||
+        (['confirmed', 'in_transit'].includes(o.status) ||
           (o.status === 'cancelled' && o.acceptedAt)),
     )
     .toSorted((a, b) => a.orderedAt.localeCompare(b.orderedAt));
   const rows = inRound.filter((r) => tab === 'all' || r.carrierId === tab);
   const futureCount = (d: string) =>
-    db.orders.filter((o) => o.roundDate === d && o.status === 'awaiting_confirm').length;
+    db.orders.filter((o) => o.roundDate === d && o.status === 'confirmed').length;
 
   return (
     <Stack>
@@ -120,14 +120,13 @@ function FactoryQueuePage() {
         items={[
           {
             label: 'รอโรงงานรับ',
-            value: inRound.filter((o) => o.status === 'awaiting_confirm').length,
-            color: 'blue',
+            value: inRound.filter((o) => o.status === 'confirmed').length,
+            color: ORDER_STATUS_COLOR.confirmed,
           },
           {
-            label: 'โรงงานรับแล้ว',
-            value: inRound.filter((o) => ['in_production', 'ready_to_ship'].includes(o.status))
-              .length,
-            color: ORDER_STATUS_COLOR.in_production,
+            label: 'รับแล้ว (ระหว่างจัดส่ง)',
+            value: inRound.filter((o) => o.status === 'in_transit').length,
+            color: ORDER_STATUS_COLOR.in_transit,
           },
           {
             label: 'แทรกหลังตัดรอบ',
@@ -268,7 +267,7 @@ function FactoryQueuePage() {
           </Text>
         )}
         <Alert color="blue" variant="light">
-          สถานะจะเปลี่ยนเป็น &quot;โรงงานรับแล้ว&quot; · หลังจากนี้ถ้า Sales แก้ไขหรือยกเลิก ระบบจะแจ้งเตือนโรงงาน
+          สถานะจะเปลี่ยนเป็น &quot;ระหว่างจัดส่ง&quot; · หลังจากนี้ถ้า Sales แก้ไขหรือยกเลิก ระบบจะแจ้งเตือนโรงงาน
         </Alert>
       </ConfirmModal>
       <EditedAfterAcceptModal
@@ -299,7 +298,7 @@ function QueueNote({ order, onFlag }: { order: MockOrder; onFlag: (o: MockOrder)
 }
 
 function AcceptButton({ order, onAccept }: { order: MockOrder; onAccept: (o: MockOrder) => void }) {
-  if (order.status !== 'awaiting_confirm') return null;
+  if (order.status !== 'confirmed') return null;
   return (
     <Button size="compact-xs" variant="default" onClick={() => onAccept(order)}>
       รับ

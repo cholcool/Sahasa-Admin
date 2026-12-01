@@ -63,9 +63,7 @@ enum OrderSource {
 /// Q6: รับออเดอร์ → รอยืนยัน → ผลิต → คีย์ข้อมูลส่ง → ระหว่างจัดส่ง → จัดส่งสำเร็จ (+ ยกเลิก)
 enum OrderStatus {
   received
-  awaiting_confirm
-  in_production
-  ready_to_ship
+  confirmed
   in_transit
   delivered
   cancelled

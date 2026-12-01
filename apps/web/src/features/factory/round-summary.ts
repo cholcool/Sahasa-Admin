@@ -3,19 +3,15 @@ import type { CarrierId, MockOrder } from '@/features/mock/types';
 export interface CarrierQueue {
   carrierId: CarrierId;
   total: number;
-  /** Confirmed by sales, waiting for the factory to accept */
+  /** Sent by sales (confirmed), waiting for the factory to accept */
   waiting: number;
-  inProduction: number;
-  readyToShip: number;
-  /** Accepted or later out of all orders in the queue, 0–100 */
+  /** Accepted by the factory (in transit), waiting for the tracking number */
+  accepted: number;
+  /** Accepted out of all orders in the queue, 0–100 */
   progress: number;
 }
 
-const QUEUE_STATUSES: MockOrder['status'][] = [
-  'awaiting_confirm',
-  'in_production',
-  'ready_to_ship',
-];
+const QUEUE_STATUSES: MockOrder['status'][] = ['confirmed', 'in_transit'];
 
 /**
  * Factory queue of one ship round split by carrier, for the factory dashboard cards.
@@ -32,13 +28,12 @@ export function roundQueueByCarrier(
   return carrierIds.map((carrierId) => {
     const mine = queue.filter((o) => o.carrierId === carrierId);
     const count = (s: MockOrder['status']) => mine.filter((o) => o.status === s).length;
-    const waiting = count('awaiting_confirm');
+    const waiting = count('confirmed');
     return {
       carrierId,
       total: mine.length,
       waiting,
-      inProduction: count('in_production'),
-      readyToShip: count('ready_to_ship'),
+      accepted: count('in_transit'),
       progress: mine.length === 0 ? 0 : Math.round(((mine.length - waiting) / mine.length) * 100),
     };
   });

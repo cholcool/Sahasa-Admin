@@ -95,6 +95,7 @@ function DataTableCards<T>(
                 <div className={classes.recordCustom}>{renderMobileCard(r, i)}</div>
                 {selectable && (
                   <Checkbox
+                    className={classes.recordCheckbox}
                     aria-label="เลือกรายการนี้"
                     checked={isSelected(r, i)}
                     onChange={() => toggle(r, i)}
@@ -108,6 +109,7 @@ function DataTableCards<T>(
                     <div className={classes.recordTitle}>{render(titleCol, r, i)}</div>
                     {selectable && (
                       <Checkbox
+                        className={classes.recordCheckbox}
                         aria-label="เลือกรายการนี้"
                         checked={isSelected(r, i)}
                         onChange={() => toggle(r, i)}

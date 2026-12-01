@@ -4,9 +4,7 @@ import { ORDER_STATUS_LABEL_TH, type OrderStatus } from '@sahasa/shared';
 // One clearly different hue per step, used for badges, dots and bars everywhere
 export const ORDER_STATUS_COLOR: Record<OrderStatus, MantineColor> = {
   received: 'orange',
-  awaiting_confirm: 'blue',
-  in_production: 'violet',
-  ready_to_ship: 'teal',
+  confirmed: 'blue',
   in_transit: 'indigo',
   delivered: 'green',
   cancelled: 'brand',

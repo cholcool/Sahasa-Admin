@@ -51,7 +51,7 @@ function OrderDetailPage() {
   const totals = orderTotals(order.lines, order.shippingFee);
   const doc = documentFor(db, order.orderNumber);
   const open = !['cancelled', 'delivered', 'in_transit'].includes(order.status);
-  const editable = ['received', 'awaiting_confirm', 'in_production'].includes(order.status);
+  const editable = ['received', 'confirmed', 'in_transit'].includes(order.status);
   const history = [...order.history].toReversed();
   const short = order.lines.some((l) => l.shippedQty !== undefined && l.shippedQty < l.qty);
 
@@ -76,7 +76,7 @@ function OrderDetailPage() {
               <Button
                 onClick={() => {
                   confirmOrders([order.orderNumber]);
-                  notifyDone(`ยืนยัน ${order.orderNumber} แล้ว · เข้าคิวโรงงาน`);
+                  notifyDone(`ยืนยัน ${order.orderNumber} แล้ว · ส่งไปโรงงานแล้ว`);
                 }}
               >
                 ยืนยัน Order

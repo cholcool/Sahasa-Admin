@@ -108,6 +108,8 @@ a.barRow {
 
 /* ── Mobile record cards (ResponsiveDataTable) ── */
 .recordCard {
+  /* lets a card's own link stretch over the whole card */
+  position: relative;
   border-left-width: 1px;
 
   &[data-accent] {
@@ -262,4 +264,10 @@ a.barRow {
 .recordCustom {
   flex: 1;
   min-width: 0;
+}
+
+/* Stays clickable above a link stretched over the card */
+.recordCheckbox {
+  position: relative;
+  z-index: 1;
 }

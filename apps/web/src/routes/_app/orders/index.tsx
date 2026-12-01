@@ -1,16 +1,16 @@
-import { Alert, Badge, Button, Group, Paper, Select, Stack, Tabs, Text } from '@mantine/core';
+import { Affix, Alert, Badge, Button, Group, Paper, Select, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   CHANNELS,
   channelSchema,
+  ORDER_STATUSES,
   ORDER_STATUS_LABEL_TH,
   orderListQuerySchema,
   orderStatusSchema,
-  type OrderStatus,
 } from '@sahasa/shared';
 import { DatePickerInput } from '@mantine/dates';
-import { IconCalendar, IconFileUpload, IconFilterOff, IconPlus } from '@tabler/icons-react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { IconCalendar, IconFilterOff } from '@tabler/icons-react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
 import { useMemo, useState } from 'react';
 import { AnchorLink } from '@/components/ui/links';
@@ -28,23 +28,13 @@ import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
+import classes from '@/features/orders/orders.module.css';
 
 /** 03-01 Order list (SRS 7, 16). Filters live in the URL, validated by the shared schema */
 export const Route = createFileRoute('/_app/orders/')({
   validateSearch: orderListQuerySchema,
   component: OrderListPage,
 });
-
-const STATUS_TABS: (OrderStatus | 'all')[] = [
-  'all',
-  'received',
-  'awaiting_confirm',
-  'in_production',
-  'ready_to_ship',
-  'in_transit',
-  'delivered',
-  'cancelled',
-];
 
 function OrderListPage() {
   const search = Route.useSearch();
@@ -94,25 +84,7 @@ function OrderListPage() {
 
   return (
     <Stack>
-      <PageHeader
-        title={`Order ทั้งหมด ${formatNumber(db.orders.length)} รายการ`}
-        description="รวมทุกช่องทางการขาย"
-        actions={
-          <>
-            <Button
-              variant="default"
-              leftSection={<IconFileUpload size={16} />}
-              component={Link}
-              to="/orders/upload"
-            >
-              Upload Excel
-            </Button>
-            <Button leftSection={<IconPlus size={16} />} component={Link} to="/orders/new">
-              สร้าง Order
-            </Button>
-          </>
-        }
-      />
+      <PageHeader title="รายการออเดอร์" />
 
       <Paper withBorder radius="lg" p="md">
         <Stack>
@@ -189,28 +161,19 @@ function OrderListPage() {
                 setSearch({});
               }}
             />
+            {/* Count per status follows the other filters, so the list shows what each choice returns */}
+            <Select
+              placeholder={`ทุกสถานะ (${formatNumber(counts.all)})`}
+              aria-label="สถานะ"
+              clearable
+              data={ORDER_STATUSES.map((s) => ({
+                value: s,
+                label: `${ORDER_STATUS_LABEL_TH[s]} (${formatNumber(counts[s])})`,
+              }))}
+              value={search.status ?? null}
+              onChange={(v) => setSearch({ status: orderStatusSchema.safeParse(v).data })}
+            />
           </Group>
-
-          <Tabs
-            value={search.status ?? 'all'}
-            onChange={(v) => setSearch({ status: orderStatusSchema.safeParse(v).data })}
-          >
-            <Tabs.List>
-              {STATUS_TABS.map((s) => (
-                <Tabs.Tab
-                  key={s}
-                  value={s}
-                  rightSection={
-                    <Badge size="sm" variant="light" color="gray" radius="xl">
-                      {counts[s]}
-                    </Badge>
-                  }
-                >
-                  {s === 'all' ? 'ทั้งหมด' : ORDER_STATUS_LABEL_TH[s]}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs>
 
           <Group justify="space-between">
             <Group gap="xs">
@@ -240,9 +203,6 @@ function OrderListPage() {
                 </Button>
               )}
             </Group>
-            <Button color="gold" size="xs" disabled={selected.length === 0} onClick={bulk.open}>
-              ยืนยันที่เลือก
-            </Button>
           </Group>
 
           <ResponsiveDataTable
@@ -343,7 +303,7 @@ function OrderListPage() {
         onClose={bulk.close}
         title={`ยืนยัน ${selected.length} Order`}
         confirmLabel={`ยืนยัน ${selected.length} Order`}
-        doneMessage={`ยืนยัน ${selected.length} Order แล้ว · เข้าคิวโรงงาน`}
+        doneMessage={`ยืนยัน ${selected.length} Order แล้ว · ส่งไปโรงงานแล้ว`}
         onConfirm={() => {
           confirmOrders(selected.map((o) => o.orderNumber));
           setSelected([]);
@@ -374,9 +334,26 @@ function OrderListPage() {
           </Alert>
         )}
         <Alert color="blue" variant="light">
-          Order ที่ยืนยันแล้วจะเข้าคิวโรงงานตามรอบส่งของแต่ละ Order
+          Order ที่ยืนยันแล้วจะส่งไปคิวโรงงานตามรอบส่งของแต่ละ Order
         </Alert>
       </ConfirmModal>
+      {/* Shown only while "received" orders are ticked; floats bottom-right above the mobile bottom nav */}
+      {selected.length > 0 && (
+        <Affix
+          position={{ bottom: 'calc(var(--app-shell-footer-offset, 0rem) + 16px)', right: 16 }}
+        >
+          <Button
+            color="gold"
+            autoContrast
+            size="md"
+            radius="xl"
+            className={classes.floatingAction}
+            onClick={bulk.open}
+          >
+            ยืนยันและส่งโรงงาน ({formatNumber(selected.length)})
+          </Button>
+        </Affix>
+      )}
     </Stack>
   );
 }

@@ -1,0 +1,4 @@
+/* Floating "confirm and send to factory" button: lifted so it reads as above the page */
+.floatingAction {
+  box-shadow: var(--mantine-shadow-lg);
+}

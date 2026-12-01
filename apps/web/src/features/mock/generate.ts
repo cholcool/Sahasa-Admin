@@ -26,6 +26,7 @@ import {
   unitPrice,
 } from './pricing';
 import { createRng, type Rng } from './random';
+import { isShortShipped } from './selectors';
 import type {
   CarrierId,
   MockCreditNote,
@@ -43,12 +44,12 @@ import type {
   PlatformName,
 } from './types';
 
-export const MOCK_DB_VERSION = 3;
+export const MOCK_DB_VERSION = 7;
 
 export const DEFAULT_SETTINGS: MockSettings = {
   seed: 20261101,
   from: '2026-11-01',
-  to: '2026-11-30',
+  to: '2026-12-31',
   minPerDay: 15,
   maxPerDay: 40,
 };
@@ -211,25 +212,18 @@ function orderHour(rng: Rng, channel: Channel): number {
 
 /** Status of an order whose ship round is `d` days from today */
 function pickStatus(rng: Rng, d: number): OrderStatus {
-  if (d > 0) return rng.chance(0.45) ? 'received' : 'awaiting_confirm';
-  if (d === 0)
-    return rng.weighted(
-      ['received', 'awaiting_confirm', 'in_production', 'ready_to_ship'] as const,
-      [10, 40, 35, 15],
-    );
-  if (d === -1)
-    return rng.weighted(['in_production', 'in_transit', 'delivered'] as const, [10, 75, 15]);
-  if (d === -2) return rng.weighted(['in_transit', 'delivered'] as const, [45, 55]);
-  return rng.weighted(['delivered', 'in_transit'] as const, [95, 5]);
+  if (d > 0) return rng.chance(0.45) ? 'received' : 'confirmed';
+  if (d === 0) return rng.weighted(['received', 'confirmed', 'in_transit'] as const, [10, 40, 50]);
+  if (d === -1) return rng.weighted(['in_transit', 'delivered'] as const, [25, 75]);
+  if (d === -2) return rng.weighted(['in_transit', 'delivered'] as const, [10, 90]);
+  return rng.weighted(['delivered', 'in_transit'] as const, [97, 3]);
 }
 
 const STATUS_RANK: Record<OrderStatus, number> = {
   received: 0,
-  awaiting_confirm: 1,
-  in_production: 2,
-  ready_to_ship: 3,
-  in_transit: 4,
-  delivered: 5,
+  confirmed: 1,
+  in_transit: 2,
+  delivered: 3,
   cancelled: -1,
 };
 
@@ -297,9 +291,9 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   const cancelled = rng.chance(0.03);
   // Cancelled orders stop before shipping: pick the stage they reached first
   let status: OrderStatus = cancelled
-    ? rng.weighted(['received', 'awaiting_confirm', 'in_production'] as const, [50, 35, 15])
+    ? rng.weighted(['received', 'confirmed', 'in_transit'] as const, [50, 35, 15])
     : pickStatus(rng, d);
-  if (cancelled && d > 0 && status === 'in_production') status = 'awaiting_confirm';
+  if (cancelled && d > 0 && status === 'in_transit') status = 'confirmed';
 
   const seller = rng.pick(sales);
   const createdBy = marketplace ? `ระบบ (${PLATFORM_OF[channel] ?? channel})` : seller.username;
@@ -349,7 +343,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       at: confirmedAt,
       by: seller.username,
       type: 'confirmed',
-      text: `${seller.username} ยืนยัน Order · เข้าคิวโรงงาน`,
+      text: `${seller.username} ยืนยัน Order · ส่งไปโรงงาน`,
     });
   }
 
@@ -370,7 +364,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `${worker.username} รับ Order (โรงงาน)`,
     });
   }
-  if (rank >= 4) {
+  if (rank >= 3) {
     shippedAt = thaiTime(roundDate, rng.int(15, 17), rng.int(0, 59));
     trackingSource = carrier?.hasApi ? 'api' : 'manual';
     tracking = carrier?.hasApi
@@ -380,11 +374,11 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       at: shippedAt,
       by: trackingSource === 'api' ? `ระบบ (${carrier?.name ?? ''})` : worker.username,
       type: 'shipped',
-      text: `บันทึก Tracking ${tracking} · จัดส่งแล้ว`,
+      text: `บันทึก Tracking ${tracking} · จัดส่งสำเร็จ`,
     });
   }
   // "Shipped short" is derived from shippedQty, not a status (Q6)
-  if (d <= -3 && status === 'in_transit' && rng.chance(0.4) && lines[0]) {
+  if (d <= -3 && status === 'delivered' && rng.chance(0.03) && lines[0]) {
     const first = lines[0];
     const missing = first.productId === TOFU_ID ? rng.int(1, 3) * 5 : 1;
     first.shippedQty = Math.max(0, first.qty - Math.min(missing, first.qty));
@@ -395,16 +389,8 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `ส่งไม่ครบ ${first.name} ขาด ${first.qty - first.shippedQty}`,
     });
   }
-  if (rank >= 5) {
-    deliveredAt = thaiTime(addDays(roundDate, rng.int(1, 3)), rng.int(9, 18), rng.int(0, 59));
-    if (deliveredAt > thaiTime(today, 23, 59)) deliveredAt = thaiTime(today, 9, rng.int(0, 59));
-    history.push({
-      at: deliveredAt,
-      by: carrier?.hasApi ? `ระบบ (${carrier.name})` : worker.username,
-      type: 'delivered',
-      text: 'จัดส่งสำเร็จ',
-    });
-  }
+  // Entering the tracking number marks the order delivered
+  if (rank >= 3) deliveredAt = shippedAt;
 
   let cancelReason: string | undefined;
   let cancelledAt: string | undefined;
@@ -421,7 +407,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
     status = 'cancelled';
   }
 
-  const editedAfterAccept = status === 'in_production' && !marketplace && rng.chance(0.15);
+  const editedAfterAccept = status === 'in_transit' && !marketplace && rng.chance(0.15);
   if (editedAfterAccept && acceptedAt && lines[0]) {
     const old = lines[0].qty;
     lines[0].qty += lines[0].productId === TOFU_ID ? 10 : 1;
@@ -435,18 +421,12 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   }
 
   const delivery: MockOrder['delivery'] =
-    status === 'cancelled' || rank <= 1
-      ? 'none'
-      : rank <= 3
-        ? 'waiting'
-        : rank === 4
-          ? 'in_transit'
-          : 'delivered';
+    status === 'cancelled' || rank <= 1 ? 'none' : rank === 2 ? 'in_transit' : 'delivered';
   const sync: MockOrder['sync'] = !marketplace
     ? 'none'
-    : (rank === 2 || rank === 3) && status !== 'cancelled'
+    : rank === 2 && status !== 'cancelled'
       ? 'waiting'
-      : rank >= 4
+      : rank >= 3
         ? rng.chance(0.015)
           ? 'error'
           : 'ok'
@@ -496,7 +476,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
     editedAfterAccept: editedAfterAccept || undefined,
     revenue,
     printed: {
-      pickList: rank >= 3 ? 1 : rank === 2 && rng.chance(0.6) ? 1 : 0,
+      pickList: rank >= 2 ? 1 : 0,
       label: rank >= 3 ? 1 : rank === 2 && rng.chance(0.4) ? 1 : 0,
     },
     createdBy,
@@ -586,7 +566,8 @@ function generateDocuments(
   // One shipped order cancelled after its invoice — the credit notes page asks to issue one
   const lateCancel = orders.find(
     (o) =>
-      o.status === 'in_transit' &&
+      o.status === 'delivered' &&
+      !isShortShipped(o) &&
       documents.some((d) => d.orderNumber === o.orderNumber) &&
       !creditNotes.some((c) => c.orderNumber === o.orderNumber),
   );

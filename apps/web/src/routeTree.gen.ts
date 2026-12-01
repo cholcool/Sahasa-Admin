@@ -20,7 +20,6 @@ import { Route as AppAccountingIndexRouteImport } from './routes/_app/accounting
 import { Route as AppAccountingCreditNotesRouteImport } from './routes/_app/accounting/credit-notes'
 import { Route as AppAccountingDocumentsRouteImport } from './routes/_app/accounting/documents'
 import { Route as AppAccountingReconcileRouteImport } from './routes/_app/accounting/reconcile'
-import { Route as AppDashboardAccountingRouteImport } from './routes/_app/dashboard/accounting'
 import { Route as AppDashboardFactoryRouteImport } from './routes/_app/dashboard/factory'
 import { Route as AppFactoryIndexRouteImport } from './routes/_app/factory/index'
 import { Route as AppFactoryPrintRouteImport } from './routes/_app/factory/print'
@@ -110,11 +109,6 @@ const AppAccountingDocumentsRoute = AppAccountingDocumentsRouteImport.update({
 const AppAccountingReconcileRoute = AppAccountingReconcileRouteImport.update({
   id: '/accounting/reconcile',
   path: '/accounting/reconcile',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDashboardAccountingRoute = AppDashboardAccountingRouteImport.update({
-  id: '/dashboard/accounting',
-  path: '/dashboard/accounting',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDashboardFactoryRoute = AppDashboardFactoryRouteImport.update({
@@ -303,7 +297,6 @@ export interface FileRoutesByFullPath {
   '/accounting/credit-notes': typeof AppAccountingCreditNotesRoute
   '/accounting/documents': typeof AppAccountingDocumentsRoute
   '/accounting/reconcile': typeof AppAccountingReconcileRoute
-  '/dashboard/accounting': typeof AppDashboardAccountingRoute
   '/dashboard/factory': typeof AppDashboardFactoryRoute
   '/factory/print': typeof AppFactoryPrintRoute
   '/factory/production': typeof AppFactoryProductionRoute
@@ -351,7 +344,6 @@ export interface FileRoutesByTo {
   '/accounting/credit-notes': typeof AppAccountingCreditNotesRoute
   '/accounting/documents': typeof AppAccountingDocumentsRoute
   '/accounting/reconcile': typeof AppAccountingReconcileRoute
-  '/dashboard/accounting': typeof AppDashboardAccountingRoute
   '/dashboard/factory': typeof AppDashboardFactoryRoute
   '/factory/print': typeof AppFactoryPrintRoute
   '/factory/production': typeof AppFactoryProductionRoute
@@ -401,7 +393,6 @@ export interface FileRoutesById {
   '/_app/accounting/credit-notes': typeof AppAccountingCreditNotesRoute
   '/_app/accounting/documents': typeof AppAccountingDocumentsRoute
   '/_app/accounting/reconcile': typeof AppAccountingReconcileRoute
-  '/_app/dashboard/accounting': typeof AppDashboardAccountingRoute
   '/_app/dashboard/factory': typeof AppDashboardFactoryRoute
   '/_app/factory/print': typeof AppFactoryPrintRoute
   '/_app/factory/production': typeof AppFactoryProductionRoute
@@ -451,7 +442,6 @@ export interface FileRouteTypes {
     | '/accounting/credit-notes'
     | '/accounting/documents'
     | '/accounting/reconcile'
-    | '/dashboard/accounting'
     | '/dashboard/factory'
     | '/factory/print'
     | '/factory/production'
@@ -499,7 +489,6 @@ export interface FileRouteTypes {
     | '/accounting/credit-notes'
     | '/accounting/documents'
     | '/accounting/reconcile'
-    | '/dashboard/accounting'
     | '/dashboard/factory'
     | '/factory/print'
     | '/factory/production'
@@ -548,7 +537,6 @@ export interface FileRouteTypes {
     | '/_app/accounting/credit-notes'
     | '/_app/accounting/documents'
     | '/_app/accounting/reconcile'
-    | '/_app/dashboard/accounting'
     | '/_app/dashboard/factory'
     | '/_app/factory/print'
     | '/_app/factory/production'
@@ -673,13 +661,6 @@ declare module '@tanstack/react-router' {
       path: '/accounting/reconcile'
       fullPath: '/accounting/reconcile'
       preLoaderRoute: typeof AppAccountingReconcileRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/dashboard/accounting': {
-      id: '/_app/dashboard/accounting'
-      path: '/dashboard/accounting'
-      fullPath: '/dashboard/accounting'
-      preLoaderRoute: typeof AppDashboardAccountingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/dashboard/factory': {
@@ -935,7 +916,6 @@ interface AppRouteChildren {
   AppAccountingCreditNotesRoute: typeof AppAccountingCreditNotesRoute
   AppAccountingDocumentsRoute: typeof AppAccountingDocumentsRoute
   AppAccountingReconcileRoute: typeof AppAccountingReconcileRoute
-  AppDashboardAccountingRoute: typeof AppDashboardAccountingRoute
   AppDashboardFactoryRoute: typeof AppDashboardFactoryRoute
   AppFactoryPrintRoute: typeof AppFactoryPrintRoute
   AppFactoryProductionRoute: typeof AppFactoryProductionRoute
@@ -979,7 +959,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountingCreditNotesRoute: AppAccountingCreditNotesRoute,
   AppAccountingDocumentsRoute: AppAccountingDocumentsRoute,
   AppAccountingReconcileRoute: AppAccountingReconcileRoute,
-  AppDashboardAccountingRoute: AppDashboardAccountingRoute,
   AppDashboardFactoryRoute: AppDashboardFactoryRoute,
   AppFactoryPrintRoute: AppFactoryPrintRoute,
   AppFactoryProductionRoute: AppFactoryProductionRoute,

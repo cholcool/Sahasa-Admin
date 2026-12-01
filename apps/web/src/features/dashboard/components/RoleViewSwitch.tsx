@@ -4,7 +4,6 @@ import { useNavigate } from '@tanstack/react-router';
 const VIEWS = [
   { label: 'Sales/Admin', value: '/' },
   { label: 'โรงงาน', value: '/dashboard/factory' },
-  { label: 'บัญชี', value: '/dashboard/accounting' },
 ] as const;
 
 type ViewPath = (typeof VIEWS)[number]['value'];

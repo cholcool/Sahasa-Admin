@@ -51,9 +51,9 @@ export function confirmOrders(orderNumbers: string[]) {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
       if (o.status !== 'received') return;
-      o.status = 'awaiting_confirm';
+      o.status = 'confirmed';
       o.revenue = { state: 'wait', at: nowThai() };
-      log(o, 'confirmed', `${currentUser()} ยืนยัน Order · เข้าคิวโรงงาน`);
+      log(o, 'confirmed', `${currentUser()} ยืนยัน Order · ส่งไปโรงงาน`);
     }),
   );
 }
@@ -89,9 +89,9 @@ export function confirmPayment(orderNumber: string, method: PaymentMethod, amoun
 export function acceptOrders(orderNumbers: string[]) {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
-      if (o.status !== 'awaiting_confirm') return;
-      o.status = 'in_production';
-      o.delivery = 'waiting';
+      if (o.status !== 'confirmed') return;
+      o.status = 'in_transit';
+      o.delivery = 'in_transit';
       o.acceptedAt = nowThai();
       if (isMarketplace(o.channel)) o.sync = 'waiting';
       log(o, 'accepted', `${currentUser()} รับ Order (โรงงาน)`);
@@ -105,12 +105,13 @@ export function recordTracking(orderNumber: string, carrierId: CarrierId, tracki
       o.carrierId = carrierId;
       o.tracking = tracking;
       o.trackingSource = 'manual';
-      o.status = 'in_transit';
-      o.delivery = 'in_transit';
+      o.status = 'delivered';
+      o.delivery = 'delivered';
       o.shippedAt = nowThai();
+      o.deliveredAt = o.shippedAt;
       o.sync = isMarketplace(o.channel) ? 'ok' : 'none';
       if (o.printed.pickList === 0) o.printed.pickList = 1;
-      log(o, 'shipped', `บันทึก Tracking ${tracking} · จัดส่งแล้ว`);
+      log(o, 'shipped', `บันทึก Tracking ${tracking} · จัดส่งสำเร็จ`);
     }),
   );
 }
@@ -146,8 +147,6 @@ export function markPrinted(orderNumbers: string[], doc: 'pickList' | 'label') {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
       o.printed[doc] += 1;
-      // Q6 "คีย์ข้อมูลส่ง": the shipping label is ready, waiting for the carrier
-      if (doc === 'label' && o.status === 'in_production') o.status = 'ready_to_ship';
     }),
   );
 }
@@ -261,7 +260,7 @@ export function updateOrder(orderNumber: string, edit: OrderEdit) {
         productIds: o.lines.map((l) => l.productId),
       }).fee;
       o.total = totalOf(o.lines, o.shippingFee);
-      const accepted = o.status === 'in_production';
+      const accepted = o.status === 'in_transit';
       if (accepted) o.editedAfterAccept = true;
       if (changes.length > 0) {
         log(

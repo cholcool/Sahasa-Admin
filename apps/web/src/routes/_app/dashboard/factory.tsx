@@ -73,22 +73,14 @@ function FactoryDashboardPage() {
         items={[
           {
             label: 'รอโรงงานรับ',
-            value: db.orders.filter((o) => o.status === 'awaiting_confirm' && o.roundDate <= today)
-              .length,
-            color: 'blue',
+            value: db.orders.filter((o) => o.status === 'confirmed' && o.roundDate <= today).length,
+            color: ORDER_STATUS_COLOR.confirmed,
             to: '/factory',
           },
           {
-            label: 'โรงงานรับแล้ว',
-            value: db.orders.filter((o) => ['in_production', 'ready_to_ship'].includes(o.status))
-              .length,
-            color: ORDER_STATUS_COLOR.in_production,
-            to: '/factory',
-          },
-          {
-            label: 'รอจัดส่ง',
-            value: db.orders.filter((o) => o.status === 'ready_to_ship').length,
-            color: ORDER_STATUS_COLOR.ready_to_ship,
+            label: 'รับแล้ว รอเลข Tracking',
+            value: db.orders.filter((o) => o.status === 'in_transit').length,
+            color: ORDER_STATUS_COLOR.in_transit,
             to: '/factory/shipping',
           },
           { label: 'จัดส่งแล้ววันนี้', value: shippedToday, color: 'green', to: '/factory/shipping' },
@@ -189,9 +181,8 @@ function FactoryDashboardPage() {
 
 /** Bar and legend use the order status colors, so they match the status badges */
 const QUEUE_COLOR = {
-  waiting: ORDER_STATUS_COLOR.awaiting_confirm,
-  inProduction: ORDER_STATUS_COLOR.in_production,
-  readyToShip: ORDER_STATUS_COLOR.ready_to_ship,
+  waiting: ORDER_STATUS_COLOR.confirmed,
+  accepted: ORDER_STATUS_COLOR.in_transit,
 };
 
 /** One carrier's queue for the round; opens the factory queue filtered to that round and carrier */
@@ -204,7 +195,7 @@ function CarrierQueueCard({
   name: string;
   round: string;
 }) {
-  const { total, waiting, inProduction, readyToShip, progress } = queue;
+  const { total, waiting, accepted, progress } = queue;
   const pct = (n: number) => (total === 0 ? 0 : (n / total) * 100);
   return (
     <DrillCard
@@ -219,13 +210,11 @@ function CarrierQueueCard({
     >
       <Progress.Root size={10} radius="xl">
         <Progress.Section value={pct(waiting)} color={QUEUE_COLOR.waiting} />
-        <Progress.Section value={pct(inProduction)} color={QUEUE_COLOR.inProduction} />
-        <Progress.Section value={pct(readyToShip)} color={QUEUE_COLOR.readyToShip} />
+        <Progress.Section value={pct(accepted)} color={QUEUE_COLOR.accepted} />
       </Progress.Root>
       <Group gap="sm" wrap="wrap">
         <QueueCount color={QUEUE_COLOR.waiting} label="รอรับ" value={waiting} />
-        <QueueCount color={QUEUE_COLOR.inProduction} label="ผลิต" value={inProduction} />
-        <QueueCount color={QUEUE_COLOR.readyToShip} label="คีย์ข้อมูลส่ง" value={readyToShip} />
+        <QueueCount color={QUEUE_COLOR.accepted} label="รับแล้ว" value={accepted} />
       </Group>
     </DrillCard>
   );

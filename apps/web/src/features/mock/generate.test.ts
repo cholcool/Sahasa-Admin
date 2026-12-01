@@ -25,9 +25,11 @@ describe('generateMockDb', () => {
       expect(count).toBeGreaterThanOrEqual(15);
       expect(count).toBeLessThanOrEqual(40);
     }
-    expect(db.orders.every((o) => o.orderDate >= '2026-11-01' && o.orderDate <= '2026-11-30')).toBe(
-      true,
-    );
+    expect(
+      db.orders.every(
+        (o) => o.orderDate >= DEFAULT_SETTINGS.from && o.orderDate <= DEFAULT_SETTINGS.to,
+      ),
+    ).toBe(true);
   });
 
   it('เลข Order ไม่ซ้ำและเรียงตามเวลาสั่ง', () => {
@@ -51,16 +53,14 @@ describe('generateMockDb', () => {
     const old = new Set(
       db.orders.filter((o) => diffDays(o.roundDate, TODAY) <= -3).map((o) => o.status),
     );
-    expect(
-      [...future].every((s) => ['received', 'awaiting_confirm', 'cancelled'].includes(s)),
-    ).toBe(true);
+    expect([...future].every((s) => ['received', 'confirmed', 'cancelled'].includes(s))).toBe(true);
     expect([...old].every((s) => ['delivered', 'in_transit', 'cancelled'].includes(s))).toBe(true);
     expect(future.size).toBeGreaterThan(0);
     expect(old.size).toBeGreaterThan(0);
   });
 
-  it('Order ที่จัดส่งแล้วมีเลข Tracking และ Order ยกเลิกมีเหตุผล', () => {
-    const shipped = db.orders.filter((o) => ['in_transit', 'delivered'].includes(o.status));
+  it('Order จัดส่งสำเร็จมีเลข Tracking และ Order ยกเลิกมีเหตุผล', () => {
+    const shipped = db.orders.filter((o) => o.status === 'delivered');
     const cancelled = db.orders.filter((o) => o.status === 'cancelled');
     expect(shipped.every((o) => Boolean(o.tracking))).toBe(true);
     expect(cancelled.every((o) => Boolean(o.cancelReason))).toBe(true);
@@ -73,10 +73,10 @@ describe('generateMockDb', () => {
     expect(short.every((o) => ['in_transit', 'delivered'].includes(o.status))).toBe(true);
   });
 
-  it('คีย์ข้อมูลส่ง (ready_to_ship) พิมพ์ใบปะหน้าแล้วแต่ยังไม่มี Tracking', () => {
-    const ready = db.orders.filter((o) => o.status === 'ready_to_ship');
-    expect(ready.length).toBeGreaterThan(0);
-    expect(ready.every((o) => o.printed.label > 0 && !o.tracking)).toBe(true);
+  it('ระหว่างจัดส่ง (in_transit) โรงงานรับแล้วแต่ยังไม่มี Tracking', () => {
+    const inTransit = db.orders.filter((o) => o.status === 'in_transit');
+    expect(inTransit.length).toBeGreaterThan(0);
+    expect(inTransit.every((o) => o.acceptedAt && !o.tracking)).toBe(true);
   });
 
   it('Marketplace จ่ายผ่าน Platform ส่วนช่องทาง Manual ไม่ใช่', () => {

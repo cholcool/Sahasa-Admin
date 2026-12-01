@@ -1,0 +1,21 @@
+/* The order number link covers the whole card, so tapping anywhere opens the order */
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Left column: customer, total, round; takes the remaining width */
+.details {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Right column under the status: items and quantities, never wider than 40% of the card */
+.items {
+  flex: 0 1 auto;
+  max-width: 40%;
+  min-width: 0;
+  padding-top: 2px;
+}

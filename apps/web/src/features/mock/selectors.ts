@@ -22,9 +22,7 @@ export function statusCounts(orders: MockOrder[]): Record<OrderStatus | 'all', n
   const counts: Record<OrderStatus | 'all', number> = {
     all: 0,
     received: 0,
-    awaiting_confirm: 0,
-    in_production: 0,
-    ready_to_ship: 0,
+    confirmed: 0,
     in_transit: 0,
     delivered: 0,
     cancelled: 0,
@@ -157,7 +155,7 @@ export function stockOnHand(db: MockDb, productId: string, until?: string): numb
 /** Quantity booked by orders that have not shipped yet */
 export function stockReserved(db: MockDb, productId: string): number {
   return db.orders
-    .filter((o) => ['awaiting_confirm', 'in_production', 'ready_to_ship'].includes(o.status))
+    .filter((o) => ['confirmed', 'in_transit'].includes(o.status))
     .reduce(
       (s, o) => s + o.lines.filter((l) => l.productId === productId).reduce((q, l) => q + l.qty, 0),
       0,

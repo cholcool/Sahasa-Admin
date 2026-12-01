@@ -1,6 +1,9 @@
 import { Alert, SimpleGrid, Stack, Text } from '@mantine/core';
+import { DatePickerInput } from '@mantine/dates';
 import { CHANNELS } from '@sahasa/shared';
+import { IconCalendar } from '@tabler/icons-react';
 import { createFileRoute, linkOptions } from '@tanstack/react-router';
+import { useState } from 'react';
 import { AlertItem } from '@/components/ui/AlertItem';
 import { BarList } from '@/components/ui/BarList';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -10,7 +13,7 @@ import { useMockDb } from '@/features/mock/store';
 import { OrderStatusStats } from '@/features/orders/components/OrderStatusStats';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { ordersByChannelOnDateSearch } from '@/features/orders/links';
-import { formatThaiDate, todayIso } from '@/lib/dayjs';
+import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 
 /** 02-01 Dashboard: Sales/Admin view (SRS 3, 4, 5) */
 export const Route = createFileRoute('/_app/')({
@@ -21,14 +24,17 @@ function AdminDashboardPage() {
   const db = useMockDb();
   const today = todayIso();
   const cutoff = nextCutoff();
-  const todayOrders = db.orders.filter((o) => o.orderDate === today);
-  const perChannel = countByChannel(todayOrders);
+  // Day shown in "Order by channel"; always starts at today when the dashboard opens
+  const [day, setDay] = useState(today);
+  const isToday = day === today;
+  const dayOrders = db.orders.filter((o) => o.orderDate === day);
+  const perChannel = countByChannel(dayOrders);
 
-  // Each bar opens the order list filtered to that channel, ordered today
+  // Each bar opens the order list filtered to that channel, ordered on the chosen day
   const byChannel = CHANNELS.map((c) => ({
     label: CHANNEL_LABEL_TH[c],
     value: perChannel[c],
-    link: linkOptions({ to: '/orders', search: ordersByChannelOnDateSearch(c) }),
+    link: linkOptions({ to: '/orders', search: ordersByChannelOnDateSearch(c, day) }),
   })).toSorted((a, b) => b.value - a.value);
 
   const awaiting = db.orders.filter((o) => o.payment === 'awaiting' && o.status !== 'cancelled');
@@ -51,11 +57,33 @@ function AdminDashboardPage() {
       <OrderStatusStats orders={db.orders} />
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <SectionCard
-          title="Order ตามช่องทางการขาย (วันนี้)"
-          actions={<Text fw={700}>รวม {todayOrders.length}</Text>}
+          title="Order ตามช่องทางการขาย"
+          actions={
+            <>
+              <DatePickerInput
+                size="xs"
+                w={150}
+                aria-label="วันที่สั่ง"
+                leftSection={<IconCalendar size={14} />}
+                valueFormat="D MMM BBBB"
+                monthLabelFormat="MMMM BBBB"
+                yearLabelFormat="BBBB"
+                maxDate={today}
+                value={day}
+                onChange={(value) => setDay(value ? dayjs(value).format('YYYY-MM-DD') : today)}
+                presets={[
+                  { value: today, label: 'วันนี้' },
+                  { value: dayjs(today).subtract(1, 'day').format('YYYY-MM-DD'), label: 'เมื่อวาน' },
+                ]}
+              />
+              <Text fw={700}>รวม {dayOrders.length}</Text>
+            </>
+          }
         >
-          {todayOrders.length === 0 ? (
-            <Text c="dimmed">ยังไม่มี Order วันนี้</Text>
+          {dayOrders.length === 0 ? (
+            <Text c="dimmed">
+              ยังไม่มี Order {isToday ? 'วันนี้' : `วันที่ ${formatThaiDate(day, 'D MMM BBBB')}`}
+            </Text>
           ) : (
             <BarList items={byChannel} />
           )}

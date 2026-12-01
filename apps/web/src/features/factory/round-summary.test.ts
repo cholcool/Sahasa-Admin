@@ -11,14 +11,14 @@ const order = (
 
 describe('roundQueueByCarrier', () => {
   const orders = [
-    order('awaiting_confirm', 'inter'),
-    order('in_production', 'inter'),
-    order('ready_to_ship', 'inter'),
-    order('ready_to_ship', 'inter'),
-    order('cancelled', 'inter'),
+    order('confirmed', 'inter'),
     order('in_transit', 'inter'),
-    order('awaiting_confirm', 'inter', '2026-11-30'),
-    order('awaiting_confirm', 'nim'),
+    order('in_transit', 'inter'),
+    order('in_transit', 'inter'),
+    order('cancelled', 'inter'),
+    order('delivered', 'inter'),
+    order('confirmed', 'inter', '2026-11-30'),
+    order('confirmed', 'nim'),
   ];
 
   it('นับเฉพาะ Order ในคิวของรอบนั้น แยกตามขนส่งและสถานะ', () => {
@@ -27,8 +27,7 @@ describe('roundQueueByCarrier', () => {
       carrierId: 'inter',
       total: 4,
       waiting: 1,
-      inProduction: 1,
-      readyToShip: 2,
+      accepted: 3,
       progress: 75,
     });
     expect(nim?.total).toBe(1);

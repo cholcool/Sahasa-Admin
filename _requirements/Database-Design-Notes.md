@@ -262,7 +262,12 @@ packages/shared  zod schema, type, enum สถานะ order
 - **53 ตาราง** (52 + `rate_limits` ที่เพิ่ม 2026-11-28) 9 กลุ่ม: ผู้ใช้/สิทธิ์, ข้อมูลหลัก (ช่องทาง สินค้า ราคา ค่าส่ง ขนส่ง), ลูกค้า, ออเดอร์ + รอบส่ง, การจัดส่ง, การรับเงิน, เอกสารบัญชี, platform + import, งานเบื้องหลัง
 - ไม่มีตารางสต็อกและ lot (Q24–25 ตอบว่าไม่จำเป็น)
 - **หน่วย**: เต้าหู้ = ชิ้น, น้ำจิ้ม = ชุด, ค่าส่ง = ครั้ง/ออเดอร์
-- **สถานะออเดอร์** (Q6): `received` → `awaiting_confirm` → `in_production` → `ready_to_ship` → `in_transit` → `delivered` (+ `cancelled`) "ส่งไม่ครบ" ไม่ใช่สถานะ ให้คำนวณจาก `shipment_items`
+- **สถานะออเดอร์** (เปลี่ยน 2026-12-01 ตามที่ fineart09 กำหนด แทน 6 ขั้นของ Q6): `received` → `confirmed` → `in_transit` → `delivered` (+ `cancelled`) "ส่งไม่ครบ" ไม่ใช่สถานะ ให้คำนวณจาก `shipment_items`
+  - `received` รับออเดอร์: Order จากทุกช่องทางมากองรวมที่หน้าออเดอร์
+  - `confirmed` ยืนยันแล้ว: Sales เลือกรายการจากหน้าออเดอร์แล้วส่งไปโรงงาน
+  - `in_transit` ระหว่างจัดส่ง: โรงงานกดรับ Order แล้ว รอเลข Tracking
+  - `delivered` จัดส่งสำเร็จ: พนักงานกรอกเลข Tracking แล้ว
+  - ตัด `awaiting_confirm`, `in_production`, `ready_to_ship` ออก migration `20261201150000_simplify_order_status` ย้ายข้อมูลเดิม (`awaiting_confirm` → `confirmed`, `in_production`/`ready_to_ship` → `in_transit`) ยังไม่ได้รันบน DB และยังไม่ได้ยืนยันกับลูกค้า (ต่างจากคำตอบ Q6)
 - **รอบส่ง** (Q7–9): 1 รอบต่อวัน `delivery_rounds.round_date` = วันส่ง (DATE วันไทย), `opens_at` = 13:00 วันก่อน, `edit_lock_at` = 10:00, `ship_at` = 12:00 เก็บเป็น UTC เช่น รอบ 24 พ.ย. → `opens_at` = `2026-11-23T06:00:00.000Z` ค่าเวลาอยู่ในตาราง `settings`
 - **เวลา**: DATETIME(3) เก็บ UTC, DATE เก็บวันไทย `YYYY-MM-DD` (Prisma คืน DATE เป็นเที่ยงคืน UTC ห้ามแปลง timezone ซ้ำ) รายงานรายวันจัดกลุ่มด้วย `DATE(ordered_at + INTERVAL 7 HOUR)`
 - **audit column** (`created_by`, `updated_by`, `deleted_by`) เป็นไอดีธรรมดา ไม่มี FK เพื่อไม่ให้ model User มี relation ย้อนกลับเกือบ 100 ช่อง ส่วนคนที่ทำงานสำคัญ (`confirmed_by`, `verified_by`, `voided_by` ฯลฯ) มี FK จริง

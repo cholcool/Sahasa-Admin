@@ -77,8 +77,9 @@ function EditOrderForm({ order }: { order: MockOrder }) {
 
   const deadline = editDeadline(order.roundDate);
   const locked =
-    dayjs().isAfter(deadline) ||
-    !['received', 'awaiting_confirm', 'in_production'].includes(order.status);
+    dayjs().isAfter(deadline) || !['received', 'confirmed', 'in_transit'].includes(order.status);
+  // Accepted by the factory: saving an edit notifies the factory
+  const accepted = order.status === 'in_transit';
   const marketplace = isMarketplace(order.channel);
 
   const before = order.total;
@@ -101,9 +102,7 @@ function EditOrderForm({ order }: { order: MockOrder }) {
       roundDate: round,
       addressId: addressId ?? undefined,
     });
-    notifyDone(
-      order.status === 'in_production' ? 'บันทึกการแก้ไขแล้ว · แจ้งเตือนโรงงานแล้ว' : 'บันทึกการแก้ไขแล้ว',
-    );
+    notifyDone(accepted ? 'บันทึกการแก้ไขแล้ว · แจ้งเตือนโรงงานแล้ว' : 'บันทึกการแก้ไขแล้ว');
     void navigate({ to: '/orders/$orderId', params: { orderId } });
   };
 
@@ -141,7 +140,7 @@ function EditOrderForm({ order }: { order: MockOrder }) {
           </Badge>
         </Alert>
       )}
-      {order.status === 'in_production' && !locked && (
+      {accepted && !locked && (
         <Alert color="brand" variant="light">
           โรงงานรับ Order นี้แล้ว · เมื่อบันทึก ระบบจะแจ้งเตือนโรงงานทันที
         </Alert>

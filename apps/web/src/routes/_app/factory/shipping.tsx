@@ -1,6 +1,5 @@
 import {
   Alert,
-  Badge,
   Button,
   Group,
   NumberInput,
@@ -22,18 +21,12 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { AnchorLink } from '@/components/ui/links';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import {
-  markDelivered,
-  nowThai,
-  recordShortShipment,
-  recordTracking,
-} from '@/features/mock/actions';
+import { nowThai, recordShortShipment, recordTracking } from '@/features/mock/actions';
 import { isMarketplace, PLATFORM_OF } from '@/features/mock/catalog';
 import { carrierName, isShortShipped } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import type { CarrierId, MockOrder } from '@/features/mock/types';
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
-import { SlipThumbnails } from '@/features/orders/components/SlipThumbnails';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { formatThaiDate } from '@/lib/dayjs';
 import { notifyDone } from '@/lib/notify';
@@ -44,13 +37,13 @@ export const Route = createFileRoute('/_app/factory/shipping')({
   component: ShippingPage,
 });
 
-type ShipTab = 'wait' | 'shipped' | 'done' | 'short' | 'all';
+type ShipTab = 'wait' | 'done' | 'short' | 'all';
 
 function tabOf(o: MockOrder): ShipTab | null {
-  if (o.status === 'in_production' || o.status === 'ready_to_ship') return 'wait';
-  // Shipped short is derived from the shipped quantities, not a status (Q6)
-  if ((o.status === 'in_transit' || o.status === 'delivered') && isShortShipped(o)) return 'short';
-  if (o.status === 'in_transit') return 'shipped';
+  // Accepted by the factory, waiting for the tracking number
+  if (o.status === 'in_transit') return 'wait';
+  // Shipped short is derived from the shipped quantities, not a status
+  if (o.status === 'delivered' && isShortShipped(o)) return 'short';
   if (o.status === 'delivered') return 'done';
   return null;
 }
@@ -70,12 +63,10 @@ function ShippingPage() {
   const [page, setPage] = useState(1);
   const [tracking, setTracking] = useState<MockOrder | null>(null);
   const [short, setShort] = useState<MockOrder | null>(null);
-  const [delivered, setDelivered] = useState<MockOrder | null>(null);
 
   const handlers: ShipHandlers = {
     onTracking: setTracking,
     onShort: setShort,
-    onDelivered: setDelivered,
   };
 
   const shippable = db.orders.filter((o) => tabOf(o) !== null);
@@ -91,8 +82,7 @@ function ShippingPage() {
   const firstWaiting = shippable.find((o) => tabOf(o) === 'wait');
 
   const tabs: { value: ShipTab; label: string }[] = [
-    { value: 'wait', label: `รอจัดส่ง (${count('wait')})` },
-    { value: 'shipped', label: `จัดส่งแล้ว (${count('shipped')})` },
+    { value: 'wait', label: `รอเลข Tracking (${count('wait')})` },
     { value: 'done', label: `จัดส่งสำเร็จ (${count('done')})` },
     { value: 'short', label: `ส่งไม่ครบ (${count('short')})` },
     { value: 'all', label: 'ทั้งหมด' },
@@ -110,13 +100,6 @@ function ShippingPage() {
           </Button>
         }
       />
-      <Alert color="orange" variant="light">
-        ข้อ 25–26 ยังไม่ Sign off · ข้อเสนอ: เมื่อได้เลข Tracking (จาก API ขนส่งหรือคีย์เอง) ระบบเปลี่ยนเป็น
-        &quot;จัดส่งแล้ว&quot; อัตโนมัติและ sync กลับ Platform{' '}
-        <Badge size="xs" variant="outline" color="orange">
-          ข้อเสนอ
-        </Badge>
-      </Alert>
       <Paper withBorder radius="lg" p="md">
         <Stack>
           <Tabs
@@ -214,13 +197,6 @@ function ShippingPage() {
       {short && (
         <ShortShipmentModal key={short.orderNumber} order={short} onClose={() => setShort(null)} />
       )}
-      {delivered && (
-        <DeliveredModal
-          key={delivered.orderNumber}
-          order={delivered}
-          onClose={() => setDelivered(null)}
-        />
-      )}
     </Stack>
   );
 }
@@ -293,46 +269,9 @@ function TrackingModal({ order, onClose }: { order: MockOrder; onClose: () => vo
         ดึงเลข Tracking จาก API ขนส่ง
       </Button>
       <Alert color="blue" variant="light">
-        เมื่อบันทึก ระบบจะเปลี่ยนสถานะเป็น &quot;จัดส่งแล้ว&quot;
+        เมื่อบันทึก ระบบจะเปลี่ยนสถานะเป็น &quot;จัดส่งสำเร็จ&quot;
         {isMarketplace(order.channel) && ` และส่งเลข Tracking กลับ ${platform ?? 'Platform'}`}
       </Alert>
-    </ConfirmModal>
-  );
-}
-
-function DeliveredModal({ order, onClose }: { order: MockOrder; onClose: () => void }) {
-  const [receiver, setReceiver] = useState('');
-  return (
-    <ConfirmModal
-      opened
-      onClose={onClose}
-      title="ยืนยันจัดส่งสำเร็จ"
-      confirmLabel="ยืนยันส่งสำเร็จ"
-      doneMessage="ปิด Order เป็นจัดส่งสำเร็จแล้ว"
-      onConfirm={() => markDelivered(order.orderNumber, receiver.trim() || undefined)}
-    >
-      <OrderHeader order={order} />
-      <Text size="xs" c="dimmed">
-        ใช้กับรถตู้/รถทัวร์ และส่งจากหน้าร้าน · ขนส่งอื่นปิดงานอัตโนมัติจาก Platform/API
-      </Text>
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput
-          label="ผู้รับสินค้า"
-          placeholder="ชื่อผู้รับ"
-          value={receiver}
-          onChange={(e) => setReceiver(e.currentTarget.value)}
-        />
-        <TextInput
-          label="วันเวลาที่ส่งถึง"
-          defaultValue={formatThaiDate(nowThai(), 'DD/MM/BBBB HH:mm')}
-        />
-      </SimpleGrid>
-      <div>
-        <Text size="sm" fw={500} mb={4}>
-          หลักฐานการส่ง (ถ้ามี)
-        </Text>
-        <SlipThumbnails count={0} />
-      </div>
     </ConfirmModal>
   );
 }
@@ -403,7 +342,6 @@ function ShortShipmentModal({ order, onClose }: { order: MockOrder; onClose: () 
 interface ShipHandlers {
   onTracking: (o: MockOrder) => void;
   onShort: (o: MockOrder) => void;
-  onDelivered: (o: MockOrder) => void;
 }
 
 function TrackingSource({ order }: { order: MockOrder }) {
@@ -412,29 +350,19 @@ function TrackingSource({ order }: { order: MockOrder }) {
   return null;
 }
 
-/** Next step for the order: key in tracking, or report short / delivered */
-function ShipActions({
-  order,
-  onTracking,
-  onShort,
-  onDelivered,
-}: { order: MockOrder } & ShipHandlers) {
-  if (order.status === 'in_production' || order.status === 'ready_to_ship')
+/** Next step for the order: key in tracking (= delivered), or report a short shipment */
+function ShipActions({ order, onTracking, onShort }: { order: MockOrder } & ShipHandlers) {
+  if (order.status === 'in_transit')
     return (
       <Button size="compact-xs" variant="default" onClick={() => onTracking(order)}>
         บันทึก Tracking
       </Button>
     );
-  if (order.status === 'in_transit')
+  if (order.status === 'delivered' && !isShortShipped(order))
     return (
-      <Group gap={4} justify="flex-end" wrap="nowrap">
-        <Button size="compact-xs" variant="default" onClick={() => onShort(order)}>
-          ส่งไม่ครบ
-        </Button>
-        <Button size="compact-xs" variant="default" onClick={() => onDelivered(order)}>
-          ยืนยันส่งสำเร็จ
-        </Button>
-      </Group>
+      <Button size="compact-xs" variant="default" onClick={() => onShort(order)}>
+        ส่งไม่ครบ
+      </Button>
     );
   return null;
 }

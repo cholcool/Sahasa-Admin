@@ -40,9 +40,7 @@ function ProductionSummaryPage() {
   const total = productQty(orders);
   // "Picked" = orders the factory has packed (accepted with a printed pick list, or already shipped)
   const picked = productQty(
-    orders.filter(
-      (o) => o.status !== 'awaiting_confirm' && (o.printed.pickList > 0 || o.shippedAt),
-    ),
+    orders.filter((o) => o.status !== 'confirmed' && (o.printed.pickList > 0 || o.shippedAt)),
   );
   const inserted = orders.filter((o) => o.insertedAfterCutoff);
   const [tofu, sauce] = db.products;

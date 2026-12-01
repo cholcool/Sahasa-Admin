@@ -24,20 +24,12 @@ export const Route = createFileRoute('/_app/reports/pending')({
   component: PendingReportPage,
 });
 
-const PENDING: OrderStatus[] = [
-  'received',
-  'awaiting_confirm',
-  'in_production',
-  'ready_to_ship',
-  'in_transit',
-];
+const PENDING: OrderStatus[] = ['received', 'confirmed', 'in_transit'];
 
 /** When the order entered its current status */
 function since(o: MockOrder): string {
-  if (o.status === 'in_transit') return o.shippedAt ?? o.orderedAt;
-  if (o.status === 'in_production' || o.status === 'ready_to_ship')
-    return o.acceptedAt ?? o.orderedAt;
-  if (o.status === 'awaiting_confirm') {
+  if (o.status === 'in_transit') return o.acceptedAt ?? o.orderedAt;
+  if (o.status === 'confirmed') {
     return o.history.filter((h) => h.type === 'confirmed').at(-1)?.at ?? o.orderedAt;
   }
   return o.orderedAt;
@@ -46,10 +38,8 @@ function since(o: MockOrder): string {
 function owner(o: MockOrder): string {
   if (o.status === 'received')
     return o.createdBy.startsWith('ระบบ') ? 'Sales (ตรวจ Order Platform)' : o.createdBy;
-  if (o.status === 'awaiting_confirm') return 'โรงงาน (รอรับ)';
-  if (o.status === 'in_production') return 'โรงงาน (กำลังผลิต)';
-  if (o.status === 'ready_to_ship') return 'โรงงาน (รอขนส่งรับ)';
-  return 'รอสถานะจากขนส่ง';
+  if (o.status === 'confirmed') return 'โรงงาน (รอรับ)';
+  return 'โรงงาน (รอกรอกเลข Tracking)';
 }
 
 function ageText(hours: number): string {
@@ -101,15 +91,9 @@ function PendingReportPage() {
         items={[
           { label: 'รับออเดอร์', value: count('received'), color: ORDER_STATUS_COLOR.received },
           {
-            label: 'รอยืนยัน (รอโรงงาน)',
-            value: count('awaiting_confirm'),
-            color: ORDER_STATUS_COLOR.awaiting_confirm,
-          },
-          { label: 'ผลิต', value: count('in_production'), color: ORDER_STATUS_COLOR.in_production },
-          {
-            label: 'คีย์ข้อมูลส่ง',
-            value: count('ready_to_ship'),
-            color: ORDER_STATUS_COLOR.ready_to_ship,
+            label: 'ยืนยันแล้ว (รอโรงงาน)',
+            value: count('confirmed'),
+            color: ORDER_STATUS_COLOR.confirmed,
           },
           { label: 'ระหว่างจัดส่ง', value: count('in_transit'), color: ORDER_STATUS_COLOR.in_transit },
         ]}
