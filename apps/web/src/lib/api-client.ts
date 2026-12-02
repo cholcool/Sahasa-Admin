@@ -10,10 +10,21 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Answer from the in-browser mock (lib/mock-api.ts) instead of the API, so the web runs
+ * without a database: `pnpm dev:mock`, or `VITE_MOCK_API=true` in apps/web/.env.development.local
+ * (git-ignored, per machine) to make plain `pnpm dev` use it. Never on in a production build.
+ */
+const USE_MOCK_API =
+  import.meta.env.DEV &&
+  (import.meta.env.MODE === 'mock' || String(import.meta.env.VITE_MOCK_API) === 'true');
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  const res = await fetch(`/api${path}`, { credentials: 'include', ...init, headers });
+  const res = USE_MOCK_API
+    ? await (await import('./mock-api')).mockFetch(path, { ...init, headers })
+    : await fetch(`/api${path}`, { credentials: 'include', ...init, headers });
   const body: unknown = res.headers.get('content-type')?.includes('json')
     ? await res.json()
     : await res.text();

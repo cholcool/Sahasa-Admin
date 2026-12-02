@@ -19,6 +19,18 @@
         "source ~/.nvm/nvm.sh && nvm use >/dev/null && PORT=3000 pnpm dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "sahasa-mock",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "pnpm",
+        "--filter",
+        "@sahasa/web",
+        "dev:mock"
+      ],
+      "port": 5173
     }
   ]
 }
