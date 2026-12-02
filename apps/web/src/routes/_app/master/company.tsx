@@ -7,12 +7,13 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  Textarea,
   TextInput,
 } from '@mantine/core';
 import { IconUpload } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
+import { ThaiAddressFields } from '@/features/address/components/ThaiAddressFields';
+import { formatThaiAddress } from '@/features/address/thai-address';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PrintPaper } from '@/components/ui/PrintPaper';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -29,7 +30,10 @@ function CompanyPage() {
     taxId: '0905561000123',
     branch: 'สำนักงานใหญ่',
     phone: '074-123-456',
-    address: '99 ถ.คลองแงะ ต.พังลา อ.สะเดา จ.สงขลา 90170',
+  });
+  const [address, setAddress] = useState({
+    line: '99 ถ.คลองแงะ',
+    parts: { subdistrict: 'พังลา', district: 'สะเดา', province: 'สงขลา', postcode: '90170' },
   });
   const set = (key: keyof typeof company) => (value: string) =>
     setCompany((c) => ({ ...c, [key]: value }));
@@ -68,12 +72,9 @@ function CompanyPage() {
                 value={company.phone}
                 onChange={(e) => set('phone')(e.currentTarget.value)}
               />
-              <Textarea
-                label="ที่อยู่"
-                value={company.address}
-                onChange={(e) => set('address')(e.currentTarget.value)}
-                style={{ gridColumn: '1 / -1' }}
-              />
+              <div style={{ gridColumn: '1 / -1' }}>
+                <ThaiAddressFields label="ที่อยู่" value={address} onChange={setAddress} />
+              </div>
               <FileInput
                 label="โลโก้"
                 description="PNG หรือ SVG ขาวดำ เหมาะกับเครื่องพิมพ์ dot matrix"
@@ -102,7 +103,7 @@ function CompanyPage() {
               <Text size="xs">
                 {company.name} ({company.branch})
                 <br />
-                {company.address}
+                {formatThaiAddress(address.line, address.parts)}
                 <br />
                 เลขผู้เสียภาษี {company.taxId} · โทร {company.phone}
               </Text>

@@ -14,6 +14,13 @@ import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { createCustomer } from '@/features/mock/actions';
+import { ThaiAddressFields } from '@/features/address/components/ThaiAddressFields';
+import {
+  EMPTY_ADDRESS,
+  formatThaiAddress,
+  isAddressComplete,
+  isAddressEmpty,
+} from '@/features/address/thai-address';
 import type { MockAddress, MockCustomer } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH, MANUAL_CHANNELS } from '@/features/orders/labels';
 import {
@@ -109,14 +116,16 @@ export function NewCustomerModal({
     recipient: '',
     recipientPhone: '',
     taxId: '',
-    address: '',
-    documentAddress: '',
     note: '',
   });
+  const [address, setAddress] = useState(EMPTY_ADDRESS);
+  // Optional: either left empty (use the shipping address) or filled in completely
+  const [documentAddress, setDocumentAddress] = useState(EMPTY_ADDRESS);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const valid = [form.name, form.recipient, form.recipientPhone, form.phone, form.address].every(
-    (v) => v.trim() !== '',
-  );
+  const valid =
+    [form.name, form.recipient, form.recipientPhone, form.phone].every((v) => v.trim() !== '') &&
+    isAddressComplete(address) &&
+    (isAddressEmpty(documentAddress) || isAddressComplete(documentAddress));
 
   return (
     <ConfirmModal
@@ -134,12 +143,14 @@ export function NewCustomerModal({
           // Bill type is no longer asked when creating a customer; new customers start as NOVAT
           billing: 'NOVAT',
           taxId: form.taxId.trim() || undefined,
-          documentAddress: form.documentAddress.trim() || undefined,
+          documentAddress: isAddressEmpty(documentAddress)
+            ? undefined
+            : formatThaiAddress(documentAddress.line, documentAddress.parts),
           note: form.note.trim() || undefined,
           address: {
             name: form.recipient.trim(),
             phone: form.recipientPhone.trim(),
-            text: form.address.trim(),
+            text: formatThaiAddress(address.line, address.parts),
           },
         });
         onCreated(id);
@@ -183,17 +194,9 @@ export function NewCustomerModal({
           onChange={(e) => set({ phone: e.currentTarget.value })}
           style={{ gridColumn: '1 / -1' }}
         />
-        <Textarea
-          label="ที่อยู่จัดส่ง"
-          withAsterisk
-          autosize
-          minRows={2}
-          maxRows={4}
-          placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์"
-          value={form.address}
-          onChange={(e) => set({ address: e.currentTarget.value })}
-          style={{ gridColumn: '1 / -1' }}
-        />
+        <div style={{ gridColumn: '1 / -1' }}>
+          <ThaiAddressFields label="ที่อยู่จัดส่ง" required value={address} onChange={setAddress} />
+        </div>
         <TextInput
           label="เลขประจำตัวผู้เสียภาษี"
           placeholder="13 หลัก"
@@ -201,16 +204,14 @@ export function NewCustomerModal({
           onChange={(e) => set({ taxId: e.currentTarget.value })}
           style={{ gridColumn: '1 / -1' }}
         />
-        <Textarea
-          label="ที่อยู่จัดส่งเอกสาร"
-          autosize
-          minRows={2}
-          maxRows={4}
-          placeholder="ถ้าว่างใช้ที่อยู่จัดส่ง"
-          value={form.documentAddress}
-          onChange={(e) => set({ documentAddress: e.currentTarget.value })}
-          style={{ gridColumn: '1 / -1' }}
-        />
+        <div style={{ gridColumn: '1 / -1' }}>
+          <ThaiAddressFields
+            label="ที่อยู่จัดส่งเอกสาร"
+            description="ถ้าว่างใช้ที่อยู่จัดส่ง"
+            value={documentAddress}
+            onChange={setDocumentAddress}
+          />
+        </div>
         <Textarea
           label="หมายเหตุ"
           autosize
