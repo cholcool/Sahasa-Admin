@@ -20,7 +20,6 @@ import { updateOrder } from '@/features/mock/actions';
 import {
   findOrder,
   linePrice,
-  orderShipping,
   productOptions,
   roundChoices,
   roundText,
@@ -83,14 +82,7 @@ function EditOrderForm({ order }: { order: MockOrder }) {
   const marketplace = isMarketplace(order.channel);
 
   const before = order.total;
-  const newAddress = customer?.addresses.find((a) => a.id === addressId)?.text ?? order.address;
-  const newShipping = orderShipping(db, {
-    channel: order.channel,
-    carrierId: carrier,
-    address: newAddress,
-    productIds: lines.filter((l) => l.qty > 0).map((l) => l.productId),
-  }).fee;
-  const after = orderTotals(lines, newShipping).total;
+  const after = orderTotals(lines, order.vatMode).total;
   const changes = lines
     .map((l) => ({ line: l, old: order.lines.find((o) => o.productId === l.productId)?.qty ?? 0 }))
     .filter((c) => c.old !== c.line.qty);

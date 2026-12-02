@@ -15,6 +15,7 @@ import {
   IconDatabaseExport,
   IconDatabaseImport,
   IconRefresh,
+  IconTruckDelivery,
   IconTrash,
 } from '@tabler/icons-react';
 import { ORDER_STATUSES } from '@sahasa/shared';
@@ -25,6 +26,7 @@ import { KeyValue } from '@/components/ui/KeyValue';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { StatGrid } from '@/components/ui/StatCard';
+import { addInTransitOrdersToday } from '@/features/mock/actions';
 import { DEFAULT_SETTINGS } from '@/features/mock/generate';
 import { randomSeed } from '@/features/mock/random';
 import { statusCounts } from '@/features/mock/selectors';
@@ -217,6 +219,32 @@ function MockDataPage() {
           </Stack>
         </SectionCard>
       </SimpleGrid>
+
+      <Paper withBorder radius="lg" p="md">
+        <Group justify="space-between">
+          <div>
+            <Text fw={600}>เพิ่ม Order ระหว่างจัดส่งของวันนี้</Text>
+            <Text size="sm" c="dimmed">
+              สร้าง Order Manual รอบวันนี้ 5 รายการที่โรงงานรับแล้ว (ระหว่างจัดส่ง) · ใช้ทดสอบใส่เลข Tracking
+              ในหน้ารายละเอียด Order
+            </Text>
+          </div>
+          <Button
+            variant="default"
+            leftSection={<IconTruckDelivery size={16} />}
+            onClick={() => {
+              const numbers = addInTransitOrdersToday(5);
+              notifyDone(
+                numbers.length > 0
+                  ? `เพิ่ม ${numbers.length} Order ระหว่างจัดส่งแล้ว · ${numbers.join(', ')}`
+                  : 'เพิ่มไม่ได้ · ไม่มีลูกค้าประจำในข้อมูล Mockup',
+              );
+            }}
+          >
+            เพิ่ม 5 รายการ
+          </Button>
+        </Group>
+      </Paper>
 
       <Paper withBorder radius="lg" p="md">
         <Group justify="space-between">

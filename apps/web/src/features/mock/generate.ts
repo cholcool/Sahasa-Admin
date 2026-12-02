@@ -17,16 +17,8 @@ import {
   SHOP_PRICE_GROUPS,
   SOUTH_AREA_COUNT,
 } from './catalog';
-import {
-  DEFAULT_PRICE_RULES,
-  DEFAULT_SHIPPING_RULES,
-  type PriceGroup,
-  shippingFee as shippingFeeOf,
-  TOFU_ID,
-  unitPrice,
-} from './pricing';
+import { DEFAULT_PRICE_RULES, type PriceGroup, TOFU_ID, unitPrice } from './pricing';
 import { createRng, type Rng } from './random';
-import { isShortShipped } from './selectors';
 import type {
   CarrierId,
   MockCreditNote,
@@ -122,7 +114,7 @@ function generateCustomers(rng: Rng): MockCustomer[] {
         id: `A-${i + 1}-${j + 1}`,
         name: j === 0 ? name : `${rng.pick(FIRST_NAMES)} (สาขา ${j + 1})`,
         phone: j === 0 ? tel : phone(rng),
-        // Most shops are in the south; some are in other regions (shipping 100)
+        // Most shops are in the south; some are in other regions
         text: address(rng, rng.chance(0.75)),
         isDefault: j === 0,
       })),
@@ -286,13 +278,8 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
   const group = customer.priceGroup;
   const lines = pickLines(rng, channel, group);
   priceLines(lines, channel, group);
-  const shippingFee = shippingFeeOf(DEFAULT_SHIPPING_RULES, {
-    channel,
-    pickUp: carrierId === 'store',
-    address: addr?.text ?? '',
-    productIds: lines.map((l) => l.productId),
-  }).fee;
-  const total = sum(lines) + shippingFee;
+  // No shipping fee is charged: the total is the items only
+  const total = sum(lines);
   const paymentMethod = marketplace
     ? 'platform'
     : channel === 'storefront' || rng.chance(0.2)
@@ -389,18 +376,6 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
       text: `บันทึก Tracking ${tracking} · จัดส่งสำเร็จ`,
     });
   }
-  // "Shipped short" is derived from shippedQty, not a status (Q6)
-  if (d <= -3 && status === 'delivered' && rng.chance(0.03) && lines[0]) {
-    const first = lines[0];
-    const missing = first.productId === TOFU_ID ? rng.int(1, 3) * 5 : 1;
-    first.shippedQty = Math.max(0, first.qty - Math.min(missing, first.qty));
-    history.push({
-      at: addMinutes(shippedAt ?? orderedAt, 5),
-      by: worker.username,
-      type: 'short',
-      text: `ส่งไม่ครบ ${first.name} ขาด ${first.qty - first.shippedQty}`,
-    });
-  }
   // Entering the tracking number marks the order delivered
   if (rank >= 3) deliveredAt = shippedAt;
 
@@ -469,8 +444,7 @@ function buildOrder(rng: Rng, date: string, today: string, customers: MockCustom
     address: addr?.text ?? '',
     billing: customer.billing,
     lines: finalLines,
-    shippingFee,
-    total: sum(finalLines) + shippingFee,
+    total: sum(finalLines),
     paymentMethod,
     payment,
     paidAt,
@@ -580,7 +554,6 @@ function generateDocuments(
   const lateCancel = orders.find(
     (o) =>
       o.status === 'delivered' &&
-      !isShortShipped(o) &&
       documents.some((d) => d.orderNumber === o.orderNumber) &&
       !creditNotes.some((c) => c.orderNumber === o.orderNumber),
   );
@@ -614,9 +587,7 @@ function generateSettlements(rng: Rng, orders: MockOrder[], today: string): Mock
     if (paidDate > today) continue;
     const amount = o.total;
     const fee = -Math.round(amount * rate * 100) / 100;
-    // The platform keeps the shipping fee the buyer paid
-    const shipping = -o.shippingFee;
-    const expected = Math.round((amount + fee + shipping) * 100) / 100;
+    const expected = Math.round((amount + fee) * 100) / 100;
     const received = rng.chance(0.015)
       ? Math.round((expected - rng.int(10, 60)) * 100) / 100
       : expected;
@@ -627,7 +598,6 @@ function generateSettlements(rng: Rng, orders: MockOrder[], today: string): Mock
       paidAt: paidDate,
       amount,
       fee,
-      shipping,
       received,
     });
   }
@@ -768,7 +738,6 @@ export function generateMockDb(
     cleared: false,
     products: structuredClone(MOCK_PRODUCTS),
     priceRules: structuredClone(DEFAULT_PRICE_RULES),
-    shippingRules: structuredClone(DEFAULT_SHIPPING_RULES),
     carriers: structuredClone(MOCK_CARRIERS),
     customers,
     users: structuredClone(MOCK_USERS).map((u) => ({

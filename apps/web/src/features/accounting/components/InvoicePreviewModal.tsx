@@ -29,12 +29,7 @@ export function InvoicePreviewModal({
   const docNo = doc?.no ?? '';
   const order = db.orders.find((o) => o.orderNumber === doc?.orderNumber);
   const customer = db.customers.find((c) => c.id === order?.customerId);
-  const lines = [
-    ...(order?.lines ?? []).map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
-    ...(order && order.shippingFee > 0
-      ? [{ name: 'ค่าขนส่ง', qty: 1, price: order.shippingFee }]
-      : []),
-  ];
+  const lines = (order?.lines ?? []).map((l) => ({ name: l.name, qty: l.qty, price: l.price }));
   const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
   const vatDoc = doc?.billing === 'VAT';
   const { base, vat } = vatDoc ? splitVat(total) : { base: total, vat: 0 };

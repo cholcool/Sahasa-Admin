@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clearTransactions, DEFAULT_SETTINGS, diffDays, generateMockDb } from './generate';
-import { shippingFee, TOFU_ID, unitPrice } from './pricing';
-import { isShortShipped } from './selectors';
+import { TOFU_ID, unitPrice } from './pricing';
 
 const TODAY = '2026-11-23';
 const db = generateMockDb(DEFAULT_SETTINGS, TODAY);
@@ -39,10 +38,10 @@ describe('generateMockDb', () => {
     expect([...times].toSorted()).toEqual(times);
   });
 
-  it('ยอดรวม = ราคา × จำนวน + ค่าส่ง', () => {
+  it('ยอดรวม = ราคา × จำนวน (ไม่มีค่าส่ง)', () => {
     for (const o of db.orders) {
       const items = o.lines.reduce((s, l) => s + l.qty * l.price, 0);
-      expect(o.total).toBe(items + o.shippingFee);
+      expect(o.total).toBe(items);
     }
   });
 
@@ -65,12 +64,6 @@ describe('generateMockDb', () => {
     expect(shipped.every((o) => Boolean(o.tracking))).toBe(true);
     expect(cancelled.every((o) => Boolean(o.cancelReason))).toBe(true);
     expect(cancelled.length).toBeGreaterThan(0);
-  });
-
-  it('ส่งไม่ครบไม่ใช่สถานะ: คำนวณจากจำนวนที่ส่งจริง และอยู่ในสถานะระหว่างจัดส่ง/จัดส่งสำเร็จเท่านั้น', () => {
-    const short = db.orders.filter(isShortShipped);
-    expect(short.length).toBeGreaterThan(0);
-    expect(short.every((o) => ['in_transit', 'delivered'].includes(o.status))).toBe(true);
   });
 
   it('ระหว่างจัดส่ง (in_transit) โรงงานรับแล้วแต่ยังไม่มี Tracking', () => {
@@ -104,20 +97,6 @@ describe('generateMockDb', () => {
       ),
     );
     expect(wrong).toEqual([]);
-  });
-
-  it('ค่าส่งตรงกับกติกาค่าขนส่ง', () => {
-    const wrong = db.orders.filter(
-      (o) =>
-        o.shippingFee !==
-        shippingFee(db.shippingRules, {
-          channel: o.channel,
-          pickUp: o.carrierId === 'store',
-          address: o.address,
-          productIds: o.lines.map((l) => l.productId),
-        }).fee,
-    );
-    expect(wrong.map((o) => o.orderNumber)).toEqual([]);
   });
 
   it('เต้าหู้ช่องทาง Line/Facebook/Shopee/TikTok สั่งตั้งแต่ 10 ชิ้น', () => {

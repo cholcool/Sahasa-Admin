@@ -38,13 +38,12 @@ interface ReconRow {
   paidAt: string;
   amount: number;
   fee: number;
-  shipping: number;
   received: number;
 }
 
 /** Expected payout and difference, in satang to avoid float drift */
 function reconcile(r: ReconRow) {
-  const expected = Math.round((r.amount + r.fee + r.shipping) * 100);
+  const expected = Math.round((r.amount + r.fee) * 100);
   const diff = Math.round(r.received * 100) - expected;
   return { expected: expected / 100, diff: diff / 100 };
 }
@@ -83,7 +82,6 @@ function ReconcilePage() {
       paidAt: formatThaiDate(s.paidAt, 'D MMM'),
       amount: s.amount,
       fee: s.fee,
-      shipping: s.shipping,
       received: s.received,
     }));
   const bad = all.filter((r) => reconcile(r).diff !== 0);
@@ -92,7 +90,7 @@ function ReconcilePage() {
     return tab === 'all' || (tab === 'bad' ? isBad : !isBad);
   });
   const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const total = (key: 'amount' | 'fee' | 'shipping' | 'received') =>
+  const total = (key: 'amount' | 'fee' | 'received') =>
     all.reduce((sum, r) => sum + Math.round(r[key] * 100), 0) / 100;
   const diffTotal = bad.reduce((sum, r) => sum + Math.round(reconcile(r).diff * 100), 0) / 100;
 
@@ -100,7 +98,7 @@ function ReconcilePage() {
     <Stack>
       <PageHeader
         title="กระทบยอด Marketplace"
-        description="เทียบยอดเงินที่ Platform โอน (หลังหักค่าธรรมเนียม/ค่าส่ง) กับยอด Order"
+        description="เทียบยอดเงินที่ Platform โอน (หลังหักค่าธรรมเนียม) กับยอด Order"
         actions={
           <Button variant="default" leftSection={<IconUpload size={16} />} onClick={upload.open}>
             อัปโหลดไฟล์ยอดโอน
@@ -133,7 +131,6 @@ function ReconcilePage() {
         items={[
           { label: 'ยอด Order', value: formatBaht(total('amount')), color: 'blue' },
           { label: 'ค่าธรรมเนียม', value: formatBaht(total('fee')), color: 'orange' },
-          { label: 'ค่าส่ง', value: formatBaht(total('shipping')), color: 'orange' },
           { label: 'ยอดโอนจริง', value: formatBaht(total('received')), color: 'green' },
           {
             label: 'ส่วนต่าง',
@@ -159,6 +156,10 @@ function ReconcilePage() {
           </Tabs.List>
         </Tabs>
         <ResponsiveDataTable
+          cardLink={(r) => ({
+            link: { to: '/orders/$orderId', params: { orderId: r.order } },
+            label: `เปิด ${r.order}`,
+          })}
           withTableBorder
           borderRadius="md"
           idAccessor="order"
@@ -202,12 +203,6 @@ function ReconcilePage() {
               title: 'ค่าธรรมเนียม',
               textAlign: 'right',
               render: (r) => formatAmount(r.fee),
-            },
-            {
-              accessor: 'shipping',
-              title: 'ค่าส่ง',
-              textAlign: 'right',
-              render: (r) => formatAmount(r.shipping),
             },
             {
               accessor: 'expected',
@@ -293,7 +288,6 @@ function ReconcilePage() {
               <Stack gap={4}>
                 <KeyValue label="ยอด Order">{formatAmount(checking.amount)}</KeyValue>
                 <KeyValue label="ค่าธรรมเนียม (ตามสัญญา)">{formatAmount(checking.fee)}</KeyValue>
-                <KeyValue label="ค่าส่ง">{formatAmount(checking.shipping)}</KeyValue>
                 <KeyValue label="ควรได้รับ">{formatAmount(reconcile(checking).expected)}</KeyValue>
                 <KeyValue label="Platform โอนจริง">{formatAmount(checking.received)}</KeyValue>
                 <KeyValue label="ส่วนต่าง">
@@ -302,8 +296,7 @@ function ReconcilePage() {
               </Stack>
             </Paper>
             <Alert color="orange" variant="light">
-              Platform หักค่าส่งเพิ่ม {formatAmount(Math.abs(reconcile(checking).diff))} (Shipping fee
-              adjustment)
+              Platform โอนขาดไป {formatAmount(Math.abs(reconcile(checking).diff))} จากยอดที่ควรได้รับ
             </Alert>
             <Radio.Group label="การจัดการ" defaultValue="accept">
               <Stack gap="xs" mt="xs">

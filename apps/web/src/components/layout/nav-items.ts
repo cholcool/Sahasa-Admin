@@ -57,7 +57,6 @@ export const NAV_ITEMS: NavItem[] = [
     mobile: true,
     children: [
       { label: 'คิว Order', to: '/factory' },
-      { label: 'สรุปยอดผลิต', to: '/factory/production' },
       { label: 'พิมพ์เอกสาร', to: '/factory/print' },
       { label: 'การจัดส่ง', to: '/factory/shipping' },
     ],

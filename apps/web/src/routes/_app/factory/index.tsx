@@ -1,36 +1,39 @@
 import {
+  Affix,
   Alert,
   Badge,
   Button,
   Group,
   Paper,
-  SegmentedControl,
+  Select,
   Stack,
-  Tabs,
   Text,
   UnstyledButton,
 } from '@mantine/core';
-import { IconPrinter } from '@tabler/icons-react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { DatePickerInput } from '@mantine/dates';
+import { IconCalendar, IconFilterOff } from '@tabler/icons-react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
+import classes from '@/features/orders/orders.module.css';
+import { useClientPagination } from '@/components/ui/client-pagination';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { AnchorLink } from '@/components/ui/links';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { StatGrid } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryModals';
-import { factoryQueueSearchSchema } from '@/features/factory/queue-search';
+import { filterQueue, type QueueFilter } from '@/features/factory/queue-filter';
+import { factoryQueueSearchSchema, QUEUE_STATUSES } from '@/features/factory/queue-search';
 import { acceptOrders } from '@/features/mock/actions';
-import { carrierName, itemsText, nextCutoff, roundLabel } from '@/features/mock/selectors';
+import { carrierName, itemsText } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import type { MockOrder } from '@/features/mock/types';
-import {
-  ORDER_STATUS_COLOR,
-  OrderStatusBadge,
-} from '@/features/orders/components/OrderStatusBadge';
+import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
-import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
+import { ORDER_STATUS_LABEL_TH } from '@sahasa/shared';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { formatNumber } from '@/lib/format';
+import { todayIso } from '@/lib/dayjs';
 
 /** 04-01 Factory order queue (SRS 20, 21, 28) */
 export const Route = createFileRoute('/_app/factory/')({
@@ -43,20 +46,18 @@ const selectable = (r: MockOrder) => r.status === 'confirmed';
 function FactoryQueuePage() {
   const db = useMockDb();
   const today = todayIso();
-  const cutoff = nextCutoff();
-  // Round and carrier tab live in the URL so dashboard cards can open a filtered queue
+  // Round and filters live in the URL so dashboard cards can open a filtered queue
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const round = search.round ?? today;
-  const tab = search.carrier ?? 'all';
-  const nextRounds = [0, 1, 2].map((i) => dayjs(today).add(i, 'day').format('YYYY-MM-DD'));
-  const rounds = nextRounds.includes(round) ? nextRounds : [round, ...nextRounds];
+  const filter: QueueFilter = { q: search.q, carrier: search.carrier, status: search.status };
+  const setFilter = (patch: Partial<QueueFilter>) => {
+    setSelected([]);
+    void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
+  };
+  const hasFilter = Boolean(filter.q || filter.carrier || filter.status);
   const setRound = (value: string) =>
     void navigate({ search: (prev) => ({ ...prev, round: value === today ? undefined : value }) });
-  const setTab = (value: string | null) => {
-    const carrier = db.carriers.find((c) => c.id === value)?.id;
-    void navigate({ search: (prev) => ({ ...prev, carrier }) });
-  };
   const [selected, setSelected] = useState<MockOrder[]>([]);
   const [toAccept, setToAccept] = useState<MockOrder[]>([]);
   const [flagged, setFlagged] = useState<MockOrder | null>(null);
@@ -70,92 +71,82 @@ function FactoryQueuePage() {
           (o.status === 'cancelled' && o.acceptedAt)),
     )
     .toSorted((a, b) => a.orderedAt.localeCompare(b.orderedAt));
-  const rows = inRound.filter((r) => tab === 'all' || r.carrierId === tab);
-  const futureCount = (d: string) =>
-    db.orders.filter((o) => o.roundDate === d && o.status === 'confirmed').length;
+  const rows = filterQueue(inRound, filter);
+  const paging = useClientPagination(
+    rows,
+    `${round}|${filter.q}|${filter.carrier}|${filter.status}`,
+  );
+  // Option counts follow the other filters, like the order list
+  const byCarrier = filterQueue(inRound, filter, 'carrier');
+  const byStatus = filterQueue(inRound, filter, 'status');
 
   return (
     <Stack>
-      <PageHeader
-        title="คิว Order"
-        description="Order ที่ยืนยันแล้ว แยกตามรอบตัดและขนส่ง"
-        actions={
-          <>
-            <Button
-              variant="default"
-              leftSection={<IconPrinter size={16} />}
-              component={Link}
-              to="/factory/print"
-            >
-              พิมพ์ใบจัดสินค้า
-            </Button>
-            <Button disabled={selected.length === 0} onClick={() => setToAccept(selected)}>
-              รับ Order ที่เลือก
-            </Button>
-          </>
-        }
-      />
-      <Alert color="gold" variant="light">
-        <Group justify="space-between">
-          <Text size="sm">
-            รอบ {formatThaiDate(round)} · ตัดรอบ 12:00 น.
-            {round === cutoff.roundDate && ` · เหลือเวลา ${cutoff.left}`}
-          </Text>
-          <SegmentedControl
-            size="xs"
-            radius="xl"
-            value={round}
-            onChange={(v) => {
-              setRound(v);
-              setSelected([]);
-            }}
-            data={rounds.map((d, i) => ({
-              value: d,
-              label: i === 0 ? roundLabel(d, today) : `${roundLabel(d, today)} · ${futureCount(d)}`,
-            }))}
-          />
-        </Group>
-      </Alert>
-      <StatGrid
-        items={[
-          {
-            label: 'รอโรงงานรับ',
-            value: inRound.filter((o) => o.status === 'confirmed').length,
-            color: ORDER_STATUS_COLOR.confirmed,
-          },
-          {
-            label: 'รับแล้ว (ระหว่างจัดส่ง)',
-            value: inRound.filter((o) => o.status === 'in_transit').length,
-            color: ORDER_STATUS_COLOR.in_transit,
-          },
-          {
-            label: 'แทรกหลังตัดรอบ',
-            value: inRound.filter((o) => o.insertedAfterCutoff).length,
-            color: 'orange',
-          },
-          {
-            label: 'แก้ไข/ยกเลิกหลังรับ',
-            value: inRound.filter((o) => o.editedAfterAccept || o.status === 'cancelled').length,
-            color: 'brand',
-          },
-        ]}
-      />
+      <PageHeader title="คิว Order" />
       <Paper withBorder radius="lg" p="md">
         <Stack>
-          <Tabs value={tab} onChange={setTab}>
-            <Tabs.List>
-              <Tabs.Tab value="all">ทั้งหมด ({inRound.length})</Tabs.Tab>
-              {db.carriers.map((c) => (
-                <Tabs.Tab key={c.id} value={c.id}>
-                  {c.name} ({inRound.filter((o) => o.carrierId === c.id).length})
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs>
+          <Group grow preventGrowOverflow={false} wrap="wrap">
+            <SearchInput
+              miw={240}
+              placeholder="ค้นหาเลข Order, ชื่อติดต่อ, ชื่อผู้รับ, เบอร์โทร"
+              aria-label="ค้นหา Order"
+              value={filter.q ?? ''}
+              onSearch={(v) => setFilter({ q: v || undefined })}
+            />
+            {/* Ship round (?round=, default today) */}
+            <DatePickerInput
+              aria-label="รอบส่ง"
+              leftSection={<IconCalendar size={16} />}
+              valueFormat="D MMM BBBB"
+              monthLabelFormat="MMMM BBBB"
+              yearLabelFormat="BBBB"
+              decadeLabelFormat="BBBB"
+              value={round}
+              onChange={(v) => {
+                setRound(v ?? today);
+                setSelected([]);
+              }}
+            />
+            <Select
+              placeholder={`ทุกขนส่ง (${formatNumber(byCarrier.length)})`}
+              aria-label="ขนส่ง"
+              clearable
+              data={db.carriers.map((c) => ({
+                value: c.id,
+                label: `${c.name} (${formatNumber(byCarrier.filter((o) => o.carrierId === c.id).length)})`,
+              }))}
+              value={filter.carrier ?? null}
+              onChange={(v) => setFilter({ carrier: db.carriers.find((c) => c.id === v)?.id })}
+            />
+            <Select
+              placeholder={`ทุกสถานะ (${formatNumber(byStatus.length)})`}
+              aria-label="สถานะ"
+              clearable
+              data={QUEUE_STATUSES.map((st) => ({
+                value: st,
+                label: `${ORDER_STATUS_LABEL_TH[st]} (${formatNumber(byStatus.filter((o) => o.status === st).length)})`,
+              }))}
+              value={filter.status ?? null}
+              onChange={(v) => setFilter({ status: QUEUE_STATUSES.find((st) => st === v) })}
+            />
+          </Group>
           <Group justify="space-between">
-            <Text size="sm">
-              เลือก <b>{selected.length}</b> รายการ
-            </Text>
+            <Group gap="xs">
+              <Text size="sm">
+                พบ <b>{formatNumber(rows.length)}</b> รายการ · เลือก <b>{selected.length}</b> รายการ
+              </Text>
+              {hasFilter && (
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  color="gray"
+                  leftSection={<IconFilterOff size={14} />}
+                  onClick={() => setFilter({ q: undefined, carrier: undefined, status: undefined })}
+                >
+                  ล้างตัวกรอง
+                </Button>
+              )}
+            </Group>
             <Group gap="xs">
               <Button
                 size="xs"
@@ -165,30 +156,22 @@ function FactoryQueuePage() {
               >
                 เลือกที่รอรับทั้งหมด
               </Button>
-              <Button
-                size="xs"
-                disabled={selected.length === 0}
-                onClick={() => setToAccept(selected)}
-              >
-                รับ Order
-              </Button>
             </Group>
           </Group>
           <ResponsiveDataTable
+            cardLink={(r) => ({
+              link: { to: '/orders/$orderId', params: { orderId: r.orderNumber } },
+              label: `เปิด ${r.orderNumber}`,
+            })}
             withTableBorder
             borderRadius="md"
             highlightOnHover
             minHeight={200}
             idAccessor="orderNumber"
-            records={rows}
+            {...paging}
             noRecordsText="ไม่มี Order ในรอบนี้"
             renderMobileCard={(r) => (
-              <QueueCard
-                order={r}
-                items={itemsText(r, db.products)}
-                onFlag={setFlagged}
-                onAccept={(o) => setToAccept([o])}
-              />
+              <QueueCard order={r} items={itemsText(r, db.products)} onFlag={setFlagged} />
             )}
             selectedRecords={selected}
             onSelectedRecordsChange={setSelected}
@@ -212,7 +195,13 @@ function FactoryQueuePage() {
                 ),
               },
               { accessor: 'channel', title: 'ช่องทาง', render: (r) => CHANNEL_LABEL_TH[r.channel] },
-              { accessor: 'customerName', title: 'ลูกค้า' },
+              { accessor: 'customerName', title: 'ชื่อติดต่อ' },
+              {
+                accessor: 'recipientName',
+                title: 'ชื่อผู้รับ',
+                // Recipient on the shipping address; older/marketplace orders may not have one
+                render: (r) => r.recipientName ?? '—',
+              },
               { accessor: 'items', title: 'สินค้า', render: (r) => itemsText(r, db.products) },
               { accessor: 'carrierId', title: 'ขนส่ง', render: (r) => carrierName(r.carrierId) },
               {
@@ -224,12 +213,6 @@ function FactoryQueuePage() {
                 accessor: 'note',
                 title: 'หมายเหตุ',
                 render: (r) => (hasNote(r) ? <QueueNote order={r} onFlag={setFlagged} /> : '—'),
-              },
-              {
-                accessor: 'actions',
-                title: '',
-                textAlign: 'right',
-                render: (r) => <AcceptButton order={r} onAccept={(o) => setToAccept([o])} />,
               },
             ]}
           />
@@ -275,6 +258,24 @@ function FactoryQueuePage() {
         onClose={() => setFlagged(null)}
         order={flagged}
       />
+      {/* Shown only while orders are ticked; floats bottom-right above the mobile bottom nav,
+          like "ยืนยันและส่งโรงงาน" on the order list */}
+      {selected.length > 0 && (
+        <Affix
+          position={{ bottom: 'calc(var(--app-shell-footer-offset, 0rem) + 16px)', right: 16 }}
+        >
+          <Button
+            color="gold"
+            autoContrast
+            size="md"
+            radius="xl"
+            className={classes.floatingAction}
+            onClick={() => setToAccept(selected)}
+          >
+            รับ Order ({formatNumber(selected.length)})
+          </Button>
+        </Affix>
+      )}
     </Stack>
   );
 }
@@ -297,26 +298,15 @@ function QueueNote({ order, onFlag }: { order: MockOrder; onFlag: (o: MockOrder)
   return null;
 }
 
-function AcceptButton({ order, onAccept }: { order: MockOrder; onAccept: (o: MockOrder) => void }) {
-  if (order.status !== 'confirmed') return null;
-  return (
-    <Button size="compact-xs" variant="default" onClick={() => onAccept(order)}>
-      รับ
-    </Button>
-  );
-}
-
-/** Compact mobile card: number + status · customer + channel · items · carrier, note and accept */
+/** Compact mobile card: number + status · customer + channel · items · carrier and note */
 function QueueCard({
   order,
   items,
   onFlag,
-  onAccept,
 }: {
   order: MockOrder;
   items: string;
   onFlag: (o: MockOrder) => void;
-  onAccept: (o: MockOrder) => void;
 }) {
   return (
     <Stack gap={4}>
@@ -329,6 +319,7 @@ function QueueCard({
       <Text size="sm" truncate>
         {order.customerName}
         <Text span size="xs" c="dimmed">
+          {order.recipientName && ` · ชื่อผู้รับ ${order.recipientName}`}
           {' · '}
           {CHANNEL_LABEL_TH[order.channel]}
         </Text>
@@ -336,14 +327,11 @@ function QueueCard({
       <Text size="sm" fw={600}>
         {items}
       </Text>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Group gap={6} wrap="wrap" miw={0}>
-          <Text size="xs" c="dimmed">
-            {carrierName(order.carrierId)}
-          </Text>
-          <QueueNote order={order} onFlag={onFlag} />
-        </Group>
-        <AcceptButton order={order} onAccept={onAccept} />
+      <Group gap={6} wrap="wrap" miw={0}>
+        <Text size="xs" c="dimmed">
+          {carrierName(order.carrierId)}
+        </Text>
+        <QueueNote order={order} onFlag={onFlag} />
       </Group>
     </Stack>
   );

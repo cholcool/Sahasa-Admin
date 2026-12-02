@@ -1,5 +1,6 @@
 import { Checkbox, Group, Pagination, Paper, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import { DataTable, type DataTableColumn, type DataTableProps } from 'mantine-datatable';
 import type { Key, ReactNode } from 'react';
 import { cellValue, columnLabel, recordKey } from './responsive-table';
@@ -12,16 +13,29 @@ export const MOBILE_QUERY = '(max-width: 48em)';
  * Drop-in replacement for mantine-datatable's DataTable.
  * Desktop: the normal table. Mobile: one card per record (no sideways scrolling) —
  * the first column is the card title, columns without a title (row actions) go to the card footer.
- * Pass `renderMobileCard` to draw a page-specific compact card instead (selection still works).
+ * Pass `renderMobileCard` to draw a page-specific compact card instead (selection still works),
+ * and `cardLink` to make the whole card open a page (e.g. the order), with its buttons,
+ * links and checkbox still working on their own.
  */
 export function ResponsiveDataTable<T>({
   renderMobileCard,
+  cardLink,
   ...props
-}: DataTableProps<T> & { renderMobileCard?: MobileCardRender<T> }) {
+}: DataTableProps<T> & { renderMobileCard?: MobileCardRender<T>; cardLink?: CardLink<T> }) {
   const isMobile = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
   if (!isMobile || !('columns' in props) || !props.columns) return <DataTable {...props} />;
-  return <DataTableCards {...props} columns={props.columns} renderMobileCard={renderMobileCard} />;
+  return (
+    <DataTableCards
+      {...props}
+      columns={props.columns}
+      renderMobileCard={renderMobileCard}
+      cardLink={cardLink}
+    />
+  );
 }
+
+/** Where tapping a mobile card goes, plus a name for screen readers (e.g. "เปิด ORD-000839") */
+export type CardLink<T> = (record: T) => { link: LinkProps; label: string };
 
 /** Content of one mobile card; the card frame, accent border and selection checkbox are added around it */
 export type MobileCardRender<T> = (record: T, index: number) => ReactNode;
@@ -30,9 +44,18 @@ function DataTableCards<T>(
   props: DataTableProps<T> & {
     columns: DataTableColumn<T>[];
     renderMobileCard?: MobileCardRender<T>;
+    cardLink?: CardLink<T>;
   },
 ) {
-  const { records = [], columns, idAccessor, noRecordsText, rowColor, renderMobileCard } = props;
+  const {
+    records = [],
+    columns,
+    idAccessor,
+    noRecordsText,
+    rowColor,
+    renderMobileCard,
+    cardLink,
+  } = props;
   const visible = columns.filter((c) => !c.hidden);
   const [titleCol, ...rest] = visible;
   const fields = rest.filter((c) => columnLabel(c) !== '');
@@ -80,6 +103,7 @@ function DataTableCards<T>(
         const color = rowColor?.(r, i);
         const accent = typeof color === 'string' ? color : undefined;
         const selectable = selection && (selection.canSelect?.(r, i) ?? true);
+        const target = cardLink?.(r);
         return (
           <Paper
             key={keyOf(r, i)}
@@ -89,7 +113,12 @@ function DataTableCards<T>(
             className={classes.recordCard}
             style={accent ? { borderLeftColor: `var(--mantine-color-${accent}-6)` } : undefined}
             data-accent={accent ? true : undefined}
+            data-card-link={target ? true : undefined}
           >
+            {/* Covers the whole card; buttons, links and the checkbox sit above it (ui.module.css) */}
+            {target && (
+              <Link {...target.link} className={classes.cardStretch} aria-label={target.label} />
+            )}
             {renderMobileCard ? (
               <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
                 <div className={classes.recordCustom}>{renderMobileCard(r, i)}</div>

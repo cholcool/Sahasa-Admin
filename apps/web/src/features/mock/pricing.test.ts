@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_PRICE_RULES as P,
-  DEFAULT_SHIPPING_RULES as S,
-  minOrderQty,
-  regionOf,
-  SAUCE_ID,
-  shippingFee,
-  TOFU_ID,
-  unitPrice,
-} from './pricing';
+import { DEFAULT_PRICE_RULES as P, minOrderQty, SAUCE_ID, TOFU_ID, unitPrice } from './pricing';
 
 const tofu = (channel: Parameters<typeof unitPrice>[2], qty: number) =>
   unitPrice(P, TOFU_ID, channel, qty);
@@ -54,45 +45,5 @@ describe('ราคาเต้าหู้ตาม Project Detail › รา�
   it('น้ำจิ้ม 75 บาท/ชุด ทุกช่องทาง', () => {
     expect(unitPrice(P, SAUCE_ID, 'shopee', 1)).toBe(75);
     expect(unitPrice(P, SAUCE_ID, 'line', 3, 'franchise')).toBe(75);
-  });
-});
-
-const fee = (
-  channel: Parameters<typeof unitPrice>[2],
-  address: string,
-  productIds = [TOFU_ID],
-  pickUp = false,
-) => shippingFee(S, { channel, address, productIds, pickUp }).fee;
-
-describe('ค่าขนส่งเรียกเก็บ', () => {
-  const south = 'ต.หาดใหญ่ อ.หาดใหญ่ จ.สงขลา 90110';
-  const bkk = 'แขวงบางนา เขตบางนา กรุงเทพฯ 10260';
-  const north = 'ต.ช้างเผือก อ.เมือง จ.เชียงใหม่ 50300';
-
-  it('แยกภาคจากที่อยู่', () => {
-    expect(regionOf(south)).toBe('bkk_south');
-    expect(regionOf(bkk)).toBe('bkk_south');
-    expect(regionOf(north)).toBe('other');
-  });
-
-  it('Line/Facebook/Lazada: กทม./ใต้ 50 · ภาคอื่น 100', () => {
-    expect(fee('line', south)).toBe(50);
-    expect(fee('lazada', bkk)).toBe(50);
-    expect(fee('facebook', north)).toBe(100);
-  });
-
-  it('Shopee/TikTok 150 บาท', () => {
-    expect(fee('shopee', south)).toBe(150);
-    expect(fee('tiktok', north)).toBe(150);
-  });
-
-  it('สั่งน้ำจิ้มอย่างเดียว 30 บาท', () => {
-    expect(fee('shopee', north, [SAUCE_ID])).toBe(30);
-    expect(fee('line', south, [SAUCE_ID])).toBe(30);
-  });
-
-  it('หน้าร้าน / รับที่ร้าน ไม่คิดค่าส่ง', () => {
-    expect(fee('storefront', south)).toBe(0);
-    expect(fee('line', south, [TOFU_ID], true)).toBe(0);
   });
 });

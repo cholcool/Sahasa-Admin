@@ -36,12 +36,7 @@ export function CreditNoteModal({
   );
   const doc = db.documents.find((d) => d.no === invoiceNo);
   const order = db.orders.find((o) => o.orderNumber === doc?.orderNumber);
-  const lines = [
-    ...(order?.lines ?? []).map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
-    ...(order && order.shippingFee > 0
-      ? [{ name: 'ค่าขนส่ง', qty: 1, price: order.shippingFee }]
-      : []),
-  ];
+  const lines = (order?.lines ?? []).map((l) => ({ name: l.name, qty: l.qty, price: l.price }));
   const [reason, setReason] = useState<Reason>(order?.status === 'cancelled' ? 'cancel' : 'return');
   const [qty, setQty] = useState<number[] | null>(null);
   const quantities =

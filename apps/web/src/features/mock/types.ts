@@ -1,6 +1,6 @@
 import type { Channel, OrderStatus } from '@sahasa/shared';
 import type { DeliveryState, PaymentState } from '@/features/orders/labels';
-import type { PriceGroup, PriceRule, ShippingRule } from './pricing';
+import type { PriceGroup, PriceRule } from './pricing';
 
 /**
  * Mock database kept in the browser until the real MariaDB tables exist.
@@ -9,6 +9,8 @@ import type { PriceGroup, PriceRule, ShippingRule } from './pricing';
 
 export type CarrierId = 'inter' | 'nim' | 'fuze' | 'store' | 'van';
 export type Billing = 'VAT' | 'NOVAT';
+/** How VAT applies to the order's prices (orders.vat_mode) */
+export type VatMode = 'none' | 'excluded' | 'included';
 export type PaymentMethod = 'platform' | 'transfer' | 'cash';
 export type ProductKind = 'tofu' | 'sauce';
 
@@ -72,8 +74,6 @@ export interface MockOrderLine {
   name: string;
   qty: number;
   price: number;
-  /** Quantity actually shipped when the order was shipped short */
-  shippedQty?: number;
 }
 
 export type OrderEventType =
@@ -84,7 +84,6 @@ export type OrderEventType =
   | 'accepted'
   | 'shipped'
   | 'delivered'
-  | 'short'
   | 'cancelled'
   | 'invoiced';
 
@@ -115,8 +114,10 @@ export interface MockOrder {
   phone: string;
   address: string;
   billing: Billing;
+  /** Picked when creating a manual order; older mock orders have none */
+  vatMode?: VatMode;
   lines: MockOrderLine[];
-  shippingFee: number;
+  /** Items (+ VAT when excluded); no shipping fee is charged */
   total: number;
   paymentMethod: PaymentMethod;
   payment: PaymentState;
@@ -172,7 +173,6 @@ export interface MockSettlement {
   paidAt: string;
   amount: number;
   fee: number;
-  shipping: number;
   received: number;
 }
 
@@ -222,7 +222,6 @@ export interface MockDb {
   cleared: boolean;
   products: MockProduct[];
   priceRules: PriceRule[];
-  shippingRules: ShippingRule[];
   carriers: MockCarrier[];
   customers: MockCustomer[];
   users: MockUser[];

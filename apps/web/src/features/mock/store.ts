@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { clearTransactions, DEFAULT_SETTINGS, generateMockDb, MOCK_DB_VERSION } from './generate';
 import type { MockDb, MockSettings } from './types';
+import { dropShippingFees } from './drop-shipping-fees';
 
 /**
  * Browser-only "database" for the prototype until the real tables exist.
@@ -18,7 +19,8 @@ function readStorage(): MockDb | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isMockDb(parsed) ? parsed : null;
+    // Older saves may still carry shipping fees; strip them so totals stay consistent
+    return isMockDb(parsed) ? dropShippingFees(parsed) : null;
   } catch {
     return null;
   }
@@ -43,7 +45,6 @@ export function isMockDb(value: unknown): value is MockDb {
       'customers',
       'products',
       'priceRules',
-      'shippingRules',
       'carriers',
       'users',
       'documents',
@@ -118,7 +119,7 @@ export function importMockDb(json: string): boolean {
   try {
     const parsed: unknown = JSON.parse(json);
     if (!isMockDb(parsed)) return false;
-    setMockDb(parsed);
+    setMockDb(dropShippingFees(parsed));
     return true;
   } catch {
     return false;

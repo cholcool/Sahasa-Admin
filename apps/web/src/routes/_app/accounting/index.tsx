@@ -117,6 +117,10 @@ function RevenuePage() {
           </Tabs.List>
         </Tabs>
         <ResponsiveDataTable
+          cardLink={(r) => ({
+            link: { to: '/orders/$orderId', params: { orderId: r.order } },
+            label: `เปิด ${r.order}`,
+          })}
           withTableBorder
           borderRadius="md"
           idAccessor="order"
@@ -145,7 +149,7 @@ function RevenuePage() {
               ),
             },
             { accessor: 'channel', title: 'ช่องทาง' },
-            { accessor: 'customer', title: 'ลูกค้า' },
+            { accessor: 'customer', title: 'ชื่อติดต่อ' },
             { accessor: 'billing', title: 'บิล' },
             {
               accessor: 'base',

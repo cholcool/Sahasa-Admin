@@ -70,7 +70,7 @@ function CreditNotesPage() {
               ),
             },
             { accessor: 'orderNumber', title: 'Order' },
-            { accessor: 'customerName', title: 'ลูกค้า' },
+            { accessor: 'customerName', title: 'ชื่อติดต่อ' },
             { accessor: 'reason', title: 'เหตุผล' },
             {
               accessor: 'base',

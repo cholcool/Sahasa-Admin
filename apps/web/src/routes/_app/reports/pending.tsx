@@ -132,6 +132,10 @@ function PendingReportPage() {
       </SectionCard>
       <SectionCard title="ค้างนานที่สุด">
         <ResponsiveDataTable
+          cardLink={(r) => ({
+            link: { to: '/orders/$orderId', params: { orderId: r.order.orderNumber } },
+            label: `เปิด ${r.order.orderNumber}`,
+          })}
           withTableBorder
           borderRadius="md"
           minHeight={160}

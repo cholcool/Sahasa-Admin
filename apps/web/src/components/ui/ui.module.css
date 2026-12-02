@@ -271,3 +271,18 @@ a.barRow {
   position: relative;
   z-index: 1;
 }
+
+/* Whole-card link of a mobile record card (ResponsiveDataTable `cardLink`) */
+.cardStretch {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+/* Controls inside a linked card stay clickable above the card link */
+.recordCard[data-card-link]
+  :where(a:not(.cardStretch), button, input, label, [role='button'], [role='checkbox']) {
+  position: relative;
+  z-index: 1;
+}

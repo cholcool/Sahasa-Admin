@@ -19,12 +19,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { OrderMobileCard } from '@/features/orders/components/OrderMobileCard';
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
-import {
-  CHANNEL_DISPLAY_ORDER,
-  CHANNEL_LABEL_TH,
-  DELIVERY_STATE,
-  PAYMENT_STATE,
-} from '@/features/orders/labels';
+import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH, PAYMENT_STATE } from '@/features/orders/labels';
 import { filterOrders } from '@/features/orders/filter-orders';
 import { confirmOrders } from '@/features/mock/actions';
 import { carrierName, roundLabel, statusCounts } from '@/features/mock/selectors';
@@ -226,7 +221,13 @@ function OrderListPage() {
                 render: (r) => formatThaiDate(r.orderDate),
               },
               { accessor: 'channel', title: 'ช่องทาง', render: (r) => CHANNEL_LABEL_TH[r.channel] },
-              { accessor: 'customerName', title: 'ลูกค้า' },
+              { accessor: 'customerName', title: 'ชื่อติดต่อ' },
+              {
+                accessor: 'recipientName',
+                title: 'ชื่อผู้รับ',
+                // Recipient on the shipping address; older/marketplace orders may not have one
+                render: (r) => r.recipientName ?? '—',
+              },
               {
                 accessor: 'total',
                 title: 'ยอดรวม (฿)',
@@ -251,18 +252,6 @@ function OrderListPage() {
                 accessor: 'carrierId',
                 title: 'ขนส่ง',
                 render: (r) => carrierName(r.carrierId),
-              },
-              {
-                accessor: 'delivery',
-                title: 'การจัดส่ง',
-                render: (r) =>
-                  r.delivery === 'none' ? (
-                    '—'
-                  ) : (
-                    <StatusBadge color={DELIVERY_STATE[r.delivery].color}>
-                      {DELIVERY_STATE[r.delivery].label}
-                    </StatusBadge>
-                  ),
               },
               {
                 accessor: 'status',

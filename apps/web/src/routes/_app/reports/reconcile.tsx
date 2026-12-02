@@ -20,7 +20,6 @@ interface Row {
   period: string;
   amount: number;
   fee: number;
-  shipping: number;
   received: number;
   mismatched: number;
 }
@@ -42,7 +41,7 @@ function ReconcileReportPage() {
   const rows: Row[] = payouts.flatMap((paidAt) =>
     PLATFORMS.filter((p) => !filter.channel || p.channel === filter.channel).map((p) => {
       const list = db.settlements.filter((s) => s.paidAt === paidAt && s.channel === p.channel);
-      const sum = (k: 'amount' | 'fee' | 'shipping' | 'received') =>
+      const sum = (k: 'amount' | 'fee' | 'received') =>
         list.reduce((s, r) => s + Math.round(r[k] * 100), 0) / 100;
       return {
         id: `${paidAt}-${p.channel}`,
@@ -50,15 +49,14 @@ function ReconcileReportPage() {
         period: `โอน ${formatThaiDate(paidAt, 'D MMM BB')}`,
         amount: sum('amount'),
         fee: sum('fee'),
-        shipping: sum('shipping'),
         received: sum('received'),
         mismatched: list.filter(
-          (r) => Math.round(r.received * 100) !== Math.round((r.amount + r.fee + r.shipping) * 100),
+          (r) => Math.round(r.received * 100) !== Math.round((r.amount + r.fee) * 100),
         ).length,
       };
     }),
   );
-  const diff = (r: Row) => round2(r.received - (r.amount + r.fee + r.shipping));
+  const diff = (r: Row) => round2(r.received - (r.amount + r.fee));
 
   return (
     <Stack>
@@ -78,7 +76,6 @@ function ReconcileReportPage() {
             รอบ: r.period,
             ยอดOrder: r.amount,
             ค่าธรรมเนียม: r.fee,
-            ค่าส่ง: r.shipping,
             ยอดโอน: r.received,
             ส่วนต่าง: diff(r),
             ไม่ตรง: r.mismatched,
@@ -102,12 +99,6 @@ function ReconcileReportPage() {
               render: (r) => num(r.amount),
             },
             { accessor: 'fee', title: 'ค่าธรรมเนียม', textAlign: 'right', render: (r) => num(r.fee) },
-            {
-              accessor: 'shipping',
-              title: 'ค่าส่ง',
-              textAlign: 'right',
-              render: (r) => num(r.shipping),
-            },
             {
               accessor: 'received',
               title: 'ยอดโอน',

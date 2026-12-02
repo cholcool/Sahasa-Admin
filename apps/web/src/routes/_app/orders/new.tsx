@@ -25,11 +25,11 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { createOrder } from '@/features/mock/actions';
-import { minOrderQty, REGION_LABEL, regionOf, TOFU_ID } from '@/features/mock/pricing';
-import { linePrice, orderShipping, productOptions, roundText } from '@/features/mock/selectors';
+import { minOrderQty, TOFU_ID } from '@/features/mock/pricing';
+import { linePrice, productOptions, roundText } from '@/features/mock/selectors';
 import { getMockDb, useMockDb } from '@/features/mock/store';
 import type { PriceGroup } from '@/features/mock/pricing';
-import type { CarrierId } from '@/features/mock/types';
+import type { CarrierId, VatMode } from '@/features/mock/types';
 import {
   AddressPickerModal,
   CustomerPickerModal,
@@ -40,6 +40,7 @@ import { LineItemsEditor, type EditableLine } from '@/features/orders/components
 import { CHANNEL_DISPLAY_ORDER, CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import classes from '@/features/orders/orders.module.css';
 import { orderTotals } from '@/features/orders/order-math';
+import { billingOf, toVatMode, VAT_MODES, vatRowLabel } from '@/features/orders/vat-mode';
 import { dayjs, formatThaiDate, todayIso } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
 import { notifyDone } from '@/lib/notify';
@@ -67,6 +68,7 @@ function CreateOrderPage() {
   const customer = db.customers.find((c) => c.id === customerId);
   // Ship to the default shipping address unless staff pick the document address or note
   const [shipTo, setShipTo] = useState<ShipToSource>('shipping');
+  const [vatMode, setVatMode] = useState<VatMode>('none');
   const address = customer?.addresses.find((a) => a.isDefault);
   const shipText = customer ? (shipToText(shipTo, customer, address) ?? address?.text) : undefined;
   const [payment, setPayment] = useState('โอน');
@@ -102,13 +104,8 @@ function CreateOrderPage() {
   const [custOpened, cust] = useDisclosure(false);
   const [newCustOpened, newCust] = useDisclosure(false);
   const [addrOpened, addr] = useDisclosure(false);
-  const shipping = orderShipping(db, {
-    channel,
-    carrierId: carrier,
-    address: shipText ?? '',
-    productIds: lines.filter((l) => l.qty > 0).map((l) => l.productId),
-  });
-  const totals = orderTotals(lines, shipping.fee);
+  const totals = orderTotals(lines, vatMode);
+  const vatLabel = vatRowLabel(vatMode);
   const tofuLine = lines.find((l) => l.productId === TOFU_ID);
   const minTofu = minOrderQty(db.priceRules, TOFU_ID, channel);
   const belowMinimum = !group && tofuLine !== undefined && tofuLine.qty < minTofu;
@@ -144,7 +141,8 @@ function CreateOrderPage() {
       customerId: customer.id,
       addressId: address?.id,
       addressText: shipText,
-      billing: 'NOVAT', // Bill type is not picked on this page; every manual order starts as NOVAT
+      billing: billingOf(vatMode),
+      vatMode,
       lines: lines.map(({ productId, name, qty, price }) => ({ productId, name, qty, price })),
       carrierId: carrier,
       roundDate: round,
@@ -279,6 +277,15 @@ function CreateOrderPage() {
                   ช่องทาง {CHANNEL_LABEL_TH[channel]} สั่งเต้าหู้ขั้นต่ำ {minTofu} ชิ้น
                 </Alert>
               )}
+              <SegmentedControl
+                mt="sm"
+                size="xs"
+                fullWidth
+                aria-label="ประเภท VAT"
+                data={VAT_MODES}
+                value={vatMode}
+                onChange={(v) => setVatMode(toVatMode(v))}
+              />
             </SectionCard>
 
             <SectionCard title="5. การจัดส่ง">
@@ -365,7 +372,7 @@ function CreateOrderPage() {
                 </Text>
                 <SummaryRow label="วันที่จัดส่ง" value={roundText(round)} />
                 <SummaryRow label="ช่องทาง" value={CHANNEL_LABEL_TH[channel]} />
-                <SummaryRow label="ลูกค้า" value={customer?.name ?? '-'} />
+                <SummaryRow label="ชื่อติดต่อ" value={customer?.name ?? '-'} />
                 <SummaryRow
                   label="สินค้า"
                   value={`${lines.filter((l) => l.qty > 0).length} รายการ`}
@@ -397,14 +404,14 @@ function CreateOrderPage() {
                 <SummaryRow label="ชำระเงิน" value={payment} />
                 <Divider />
                 <SummaryRow label="ยอดสินค้า" value={formatBaht(totals.items)} />
-                <SummaryRow label="ค่าส่ง" value={formatBaht(totals.shipping)} />
-                <Text size="xs" c="dimmed">
-                  {shipping.rule
-                    ? `${shipping.rule.condition}${shipText ? ` · ${REGION_LABEL[regionOf(shipText)]}` : ''}`
-                    : 'ไม่คิดค่าส่ง (รับที่หน้าร้าน)'}
-                </Text>
+                {vatLabel && (
+                  <SummaryRow label={vatLabel} value={formatBaht(totals.vat, { decimals: true })} />
+                )}
                 <Divider />
-                <SummaryRow label="ยอดรวม" value={<b>{formatBaht(totals.total)}</b>} />
+                <SummaryRow
+                  label="ยอดรวม"
+                  value={<b>{formatBaht(totals.total, { decimals: Boolean(vatLabel) })}</b>}
+                />
               </Stack>
             </Paper>
             <Group justify="space-between" visibleFrom="md">

@@ -50,7 +50,7 @@ export function OrderMobileCard({ order, today }: { order: MockOrder; today: str
             </Text>
             {order.recipientName && (
               <Text size="xs" c="dimmed" truncate>
-                ผู้รับ: {order.recipientName}
+                ชื่อผู้รับ: {order.recipientName}
               </Text>
             )}
           </div>

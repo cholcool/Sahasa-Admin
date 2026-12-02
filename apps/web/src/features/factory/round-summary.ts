@@ -9,6 +9,8 @@ export interface CarrierQueue {
   accepted: number;
   /** Accepted out of all orders in the queue, 0–100 */
   progress: number;
+  /** Units to ship per product id (sum of line quantities) */
+  qty: Record<string, number>;
 }
 
 const QUEUE_STATUSES: MockOrder['status'][] = ['confirmed', 'in_transit'];
@@ -18,7 +20,7 @@ const QUEUE_STATUSES: MockOrder['status'][] = ['confirmed', 'in_transit'];
  * Same orders as the /factory queue page (cancelled orders are left out).
  */
 export function roundQueueByCarrier(
-  orders: Pick<MockOrder, 'status' | 'carrierId' | 'roundDate'>[],
+  orders: Pick<MockOrder, 'status' | 'carrierId' | 'roundDate' | 'lines'>[],
   roundDate: string,
   carrierIds: CarrierId[],
 ): CarrierQueue[] {
@@ -29,12 +31,16 @@ export function roundQueueByCarrier(
     const mine = queue.filter((o) => o.carrierId === carrierId);
     const count = (s: MockOrder['status']) => mine.filter((o) => o.status === s).length;
     const waiting = count('confirmed');
+    const qty: Record<string, number> = {};
+    for (const o of mine)
+      for (const l of o.lines) if (l.qty > 0) qty[l.productId] = (qty[l.productId] ?? 0) + l.qty;
     return {
       carrierId,
       total: mine.length,
       waiting,
       accepted: count('in_transit'),
       progress: mine.length === 0 ? 0 : Math.round(((mine.length - waiting) / mine.length) * 100),
+      qty,
     };
   });
 }

@@ -1,22 +1,13 @@
 import type { Channel } from '@sahasa/shared';
 
 /**
- * Price and shipping rules from "Project Detail.xlsx › ราคาสินค้า" (sheetRow = row in that sheet).
+ * Price rules from "Project Detail.xlsx › ราคาสินค้า" (sheetRow = row in that sheet).
  * Decisions taken with poom on 2026-11-23 where the sheet is silent:
  * - Line/Facebook/Shopee/TikTok sell tofu from 10 pieces up (10–19 = 35)
- * - หน้าร้าน and อื่นๆ use the Line/Facebook prices; หน้าร้าน has no shipping fee
- * - "ค่าส่งน้ำจิ้ม 30" applies to orders with sauce only
+ * - หน้าร้าน and อื่นๆ use the Line/Facebook prices
  * - "ลูกค้าส่ง NoVat" 23 / 22 are two wholesale customer groups (A / B)
- * - Lazada outside กทม./ภาคใต้ is not in the sheet: assumed 100 like Line/Facebook
  * - Quantities between tiers use the highest tier reached (Shopee 31–39 = 30)
  */
-
-export type Region = 'bkk_south' | 'other';
-
-export const REGION_LABEL: Record<Region, string> = {
-  bkk_south: 'กทม. / ภาคใต้',
-  other: 'ภาคเหนือ / อีสาน / กลาง',
-};
 
 /** Customers with their own tofu price (rows 6–9) */
 export const PRICE_GROUPS = {
@@ -43,16 +34,6 @@ export interface PriceRule {
   minQty: number;
   priceGroup: PriceGroup | null;
   price: number;
-}
-
-export interface ShippingRule {
-  id: string;
-  sheetRow: number;
-  condition: string;
-  channels: Channel[] | null;
-  region: Region | null;
-  sauceOnly: boolean;
-  fee: number;
 }
 
 export const TOFU_ID = 'PRD-001';
@@ -173,45 +154,6 @@ export const DEFAULT_PRICE_RULES: PriceRule[] = [
   },
 ];
 
-export const DEFAULT_SHIPPING_RULES: ShippingRule[] = [
-  {
-    id: 'S12',
-    sheetRow: 12,
-    condition: 'ค่าส่งน้ำจิ้ม (สั่งน้ำจิ้มอย่างเดียว)',
-    channels: null,
-    region: null,
-    sauceOnly: true,
-    fee: 30,
-  },
-  {
-    id: 'S13',
-    sheetRow: 13,
-    condition: 'ค่าส่ง กทม. ภาคใต้  (ช่องทางLine ,Facebook , Lazada )',
-    channels: ['line', 'facebook', 'other', 'lazada'],
-    region: 'bkk_south',
-    sauceOnly: false,
-    fee: 50,
-  },
-  {
-    id: 'S14',
-    sheetRow: 14,
-    condition: 'ค่าส่ง ภาคเหนือ/ อีสาน/ กลาง (ช่องทางLine ,Facebook )',
-    channels: ['line', 'facebook', 'other', 'lazada'],
-    region: 'other',
-    sauceOnly: false,
-    fee: 100,
-  },
-  {
-    id: 'S15',
-    sheetRow: 15,
-    condition: 'ค่าขนส่ง (ช่องทาง Shopee ,Tiktok )',
-    channels: ['shopee', 'tiktok'],
-    region: null,
-    sauceOnly: false,
-    fee: 150,
-  },
-];
-
 /** Lowest quantity a channel can order (10 for Line/Facebook/Shopee/TikTok tofu) */
 export function minOrderQty(rules: PriceRule[], productId: string, channel: Channel): number {
   const list = rules.filter(
@@ -244,51 +186,4 @@ export function unitPrice(
   const reached = list.filter((r) => r.minQty <= qty).at(-1);
   // Below the minimum quantity: show the first tier's price
   return (reached ?? list[0])?.price ?? fallback;
-}
-
-const BKK_SOUTH = [
-  'กรุงเทพ',
-  'สงขลา',
-  'ภูเก็ต',
-  'นครศรีธรรมราช',
-  'สุราษฎร์ธานี',
-  'ตรัง',
-  'พัทลุง',
-  'ยะลา',
-  'ปัตตานี',
-  'นราธิวาส',
-  'สตูล',
-  'กระบี่',
-  'พังงา',
-  'ระนอง',
-  'ชุมพร',
-];
-
-export function regionOf(address: string): Region {
-  return BKK_SOUTH.some((p) => address.includes(p)) ? 'bkk_south' : 'other';
-}
-
-export interface ShippingInput {
-  channel: Channel;
-  /** Pick-up at the shop never pays shipping */
-  pickUp: boolean;
-  address: string;
-  productIds: string[];
-}
-
-/** Shipping fee charged to the customer, and the rule that set it */
-export function shippingFee(
-  rules: ShippingRule[],
-  input: ShippingInput,
-): { fee: number; rule?: ShippingRule } {
-  if (input.pickUp || input.channel === 'storefront') return { fee: 0 };
-  const sauceOnly = input.productIds.length > 0 && input.productIds.every((id) => id === SAUCE_ID);
-  const region = regionOf(input.address);
-  const rule = rules.find(
-    (r) =>
-      r.sauceOnly === sauceOnly &&
-      (!r.channels || r.channels.includes(input.channel)) &&
-      (!r.region || r.region === region),
-  );
-  return { fee: rule?.fee ?? 0, rule };
 }

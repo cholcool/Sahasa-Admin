@@ -9,14 +9,23 @@ const CARRIER_IDS = [
   'van',
 ] as const satisfies readonly CarrierId[];
 
-/** Search params of the factory queue (/factory): which round and carrier tab is open */
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .optional()
+  .catch(undefined);
+
+/** Statuses that appear in the factory queue (the status filter offers these) */
+export const QUEUE_STATUSES = ['confirmed', 'in_transit', 'cancelled'] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
+
+/** Search params of the factory queue (/factory): round, and the filters like the order list */
 export const factoryQueueSearchSchema = z.object({
-  round: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional()
-    .catch(undefined),
+  round: isoDate,
   carrier: z.enum(CARRIER_IDS).optional().catch(undefined),
+  /** Order number, customer, recipient or phone */
+  q: z.string().trim().max(100).optional().catch(undefined),
+  status: z.enum(QUEUE_STATUSES).optional().catch(undefined),
 });
 
 export type FactoryQueueSearch = z.infer<typeof factoryQueueSearchSchema>;

@@ -2,6 +2,7 @@ import { Alert, Button, Group, Paper, SegmentedControl, Select, Stack, Text } fr
 import { useDisclosure } from '@mantine/hooks';
 import { createFileRoute } from '@tanstack/react-router';
 import { ResponsiveDataTable } from '@/components/ui/ResponsiveDataTable';
+import { useClientPagination } from '@/components/ui/client-pagination';
 import { useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -39,6 +40,7 @@ function PrintDocumentsPage() {
   const rows = roundOrders(db, round ?? today)
     .filter((o) => !carrier || o.carrierId === carrier)
     .toSorted((a, b) => a.orderedAt.localeCompare(b.orderedAt));
+  const paging = useClientPagination(rows, `${round}|${carrier}`);
 
   return (
     <Stack>
@@ -107,11 +109,15 @@ function PrintDocumentsPage() {
             </Group>
           </Group>
           <ResponsiveDataTable
+            cardLink={(r) => ({
+              link: { to: '/orders/$orderId', params: { orderId: r.orderNumber } },
+              label: `เปิด ${r.orderNumber}`,
+            })}
             withTableBorder
             borderRadius="md"
             minHeight={200}
             idAccessor="orderNumber"
-            records={rows}
+            {...paging}
             noRecordsText="ไม่มี Order ในรอบนี้"
             selectedRecords={selected}
             onSelectedRecordsChange={setSelected}
@@ -126,7 +132,13 @@ function PrintDocumentsPage() {
                 ),
               },
               { accessor: 'channel', title: 'ช่องทาง', render: (r) => CHANNEL_LABEL_TH[r.channel] },
-              { accessor: 'customerName', title: 'ลูกค้า' },
+              { accessor: 'customerName', title: 'ชื่อติดต่อ' },
+              {
+                accessor: 'recipientName',
+                title: 'ชื่อผู้รับ',
+                // Recipient on the shipping address; older/marketplace orders may not have one
+                render: (r) => r.recipientName ?? '—',
+              },
               { accessor: 'carrierId', title: 'ขนส่ง', render: (r) => carrierName(r.carrierId) },
               {
                 accessor: 'labelSource',

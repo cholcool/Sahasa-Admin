@@ -1,12 +1,13 @@
 import type { Channel } from '@sahasa/shared';
 import { queryClient } from '@/app/query-client';
 import { meQuery } from '@/features/auth/api';
-import { dayjs } from '@/lib/dayjs';
+import { orderTotals } from '@/features/orders/order-math';
+import { dayjs, todayIso } from '@/lib/dayjs';
 import { isMarketplace, MOCK_CARRIERS } from './catalog';
-import type { PriceRule, ShippingRule } from './pricing';
-import { orderShipping } from './selectors';
+import type { PriceRule } from './pricing';
 import { channelText } from './generate';
-import { updateMockDb } from './store';
+import { inTransitSeedInputs } from './in-transit-seed';
+import { getMockDb, updateMockDb } from './store';
 import type {
   Billing,
   CarrierId,
@@ -18,6 +19,7 @@ import type {
   MockOrderLine,
   MockProduct,
   PaymentMethod,
+  VatMode,
 } from './types';
 
 /**
@@ -43,9 +45,8 @@ function each(db: MockDb, orderNumbers: string[], fn: (o: MockOrder) => void) {
   for (const o of db.orders) if (wanted.has(o.orderNumber)) fn(o);
 }
 
-const totalOf = (lines: MockOrderLine[], shippingFee: number) =>
-  lines.reduce((s, l) => s + Math.round(l.price * 100) * Math.max(0, Math.trunc(l.qty)), 0) / 100 +
-  shippingFee;
+const totalOf = (lines: MockOrderLine[], vatMode: VatMode = 'none') =>
+  orderTotals(lines, vatMode).total;
 
 export function confirmOrders(orderNumbers: string[]) {
   updateMockDb((db) =>
@@ -127,22 +128,6 @@ export function markDelivered(orderNumber: string, receiver?: string) {
   );
 }
 
-export function recordShortShipment(orderNumber: string, sent: Record<string, number>) {
-  updateMockDb((db) =>
-    each(db, [orderNumber], (o) => {
-      const short: string[] = [];
-      for (const l of o.lines) {
-        const qty = sent[l.productId];
-        if (qty === undefined) continue;
-        l.shippedQty = Math.max(0, Math.min(l.qty, qty));
-        if (l.shippedQty < l.qty) short.push(`${l.name} ขาด ${l.qty - l.shippedQty}`);
-      }
-      // Status stays as is: "shipped short" is derived from shippedQty (isShortShipped)
-      if (short.length > 0) log(o, 'short', `ส่งไม่ครบ ${short.join(', ')}`);
-    }),
-  );
-}
-
 export function markPrinted(orderNumbers: string[], doc: 'pickList' | 'label') {
   updateMockDb((db) =>
     each(db, orderNumbers, (o) => {
@@ -158,6 +143,7 @@ export interface OrderInput {
   /** Ship to this text instead of the address's own (document address or note picked for this order) */
   addressText?: string;
   billing: Billing;
+  vatMode?: VatMode;
   lines: MockOrderLine[];
   carrierId: CarrierId;
   roundDate: string;
@@ -179,12 +165,6 @@ export function createOrder(input: OrderInput): string {
       customer?.addresses.find((a) => a.isDefault);
     const shipTo = input.addressText ?? address?.text ?? '';
     const at = nowThai();
-    const shippingFee = orderShipping(db, {
-      channel: input.channel,
-      carrierId: input.carrierId,
-      address: shipTo,
-      productIds: input.lines.filter((l) => l.qty > 0).map((l) => l.productId),
-    }).fee;
     const order: MockOrder = {
       orderNumber,
       channel: input.channel,
@@ -197,9 +177,9 @@ export function createOrder(input: OrderInput): string {
       phone: address?.phone ?? customer?.phone ?? '-',
       address: shipTo,
       billing: input.billing,
+      vatMode: input.vatMode,
       lines: input.lines.filter((l) => l.qty > 0),
-      shippingFee,
-      total: totalOf(input.lines, shippingFee),
+      total: totalOf(input.lines, input.vatMode),
       paymentMethod: input.paymentMethod,
       payment: input.paid ? 'paid' : 'awaiting',
       paidAt: input.paid ? at : undefined,
@@ -258,13 +238,7 @@ export function updateOrder(orderNumber: string, edit: OrderEdit) {
       o.lines = edit.lines.filter((l) => l.qty > 0);
       o.carrierId = edit.carrierId;
       o.roundDate = edit.roundDate;
-      o.shippingFee = orderShipping(db, {
-        channel: o.channel,
-        carrierId: o.carrierId,
-        address: o.address,
-        productIds: o.lines.map((l) => l.productId),
-      }).fee;
-      o.total = totalOf(o.lines, o.shippingFee);
+      o.total = totalOf(o.lines, o.vatMode);
       const accepted = o.status === 'in_transit';
       if (accepted) o.editedAfterAccept = true;
       if (changes.length > 0) {
@@ -405,9 +379,13 @@ export function savePriceRule(id: string, price: PriceRule['price']) {
   });
 }
 
-export function saveShippingRule(id: string, fee: ShippingRule['fee']) {
-  updateMockDb((db) => {
-    const rule = db.shippingRules.find((r) => r.id === id);
-    if (rule) rule.fee = fee;
-  });
+/**
+ * Prototype helper: add `count` manual orders for today's round that the factory has
+ * already accepted (ระหว่างจัดส่ง), ready for a tracking number. Returns their numbers.
+ */
+export function addInTransitOrdersToday(count = 5): string[] {
+  const numbers = inTransitSeedInputs(getMockDb(), todayIso(), count).map(createOrder);
+  confirmOrders(numbers);
+  acceptOrders(numbers);
+  return numbers;
 }

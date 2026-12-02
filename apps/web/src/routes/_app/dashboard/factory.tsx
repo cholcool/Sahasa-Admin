@@ -1,101 +1,128 @@
-import {
-  Alert,
-  Button,
-  ColorSwatch,
-  Group,
-  Paper,
-  Progress,
-  SimpleGrid,
-  Stack,
-  Text,
-} from '@mantine/core';
-import { createFileRoute, Link, linkOptions } from '@tanstack/react-router';
+import { Button, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core';
+import { createFileRoute, Link, linkOptions, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AlertItem } from '@/components/ui/AlertItem';
 import { DrillCard } from '@/components/ui/DrillCard';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { StatGrid } from '@/components/ui/StatCard';
+import { CutoffBanner } from '@/features/dashboard/components/CutoffBanner';
+import { DashboardDayHeader } from '@/features/dashboard/components/DashboardDayHeader';
 import { RoleViewSwitch } from '@/features/dashboard/components/RoleViewSwitch';
+import { dashboardDateSearch, dashboardSearchSchema } from '@/features/dashboard/dashboard-search';
 import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryModals';
 import { type CarrierQueue, roundQueueByCarrier } from '@/features/factory/round-summary';
-import { OrderStatusStats } from '@/features/orders/components/OrderStatusStats';
 import { nextCutoff, productQty, roundOrders } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
 import { ORDER_STATUS_COLOR } from '@/features/orders/components/OrderStatusBadge';
-import type { MockOrder } from '@/features/mock/types';
+import type { MockOrder, MockProduct } from '@/features/mock/types';
 import { formatThaiDate, todayIso } from '@/lib/dayjs';
+import { formatNumber } from '@/lib/format';
 
-/** 02-02 Dashboard: factory view (SRS 6, pending client confirmation) */
+/** 02-02 Dashboard: factory view (SRS 6, confirmed) */
 export const Route = createFileRoute('/_app/dashboard/factory')({
+  validateSearch: dashboardSearchSchema,
   component: FactoryDashboardPage,
 });
 
 function FactoryDashboardPage() {
   const db = useMockDb();
   const today = todayIso();
+  // The day the whole page shows (?date=YYYY-MM-DD, default today)
+  const date = Route.useSearch().date ?? today;
+  const isToday = date === today;
+  const dayText = isToday ? 'วันนี้' : `วันที่ ${formatThaiDate(date, 'D MMM')}`;
+  const navigate = useNavigate({ from: Route.fullPath });
   const cutoff = nextCutoff();
   const [flagged, setFlagged] = useState<MockOrder | null>(null);
 
-  const round = roundOrders(db, today);
+  const round = roundOrders(db, date);
   const queues = roundQueueByCarrier(
     db.orders,
-    today,
+    date,
     db.carriers.map((c) => c.id),
   ).toSorted((a, b) => b.total - a.total);
   const queueTotal = queues.reduce((sum, q) => sum + q.total, 0);
   const qty = productQty(round);
-  const shippedToday = db.orders.filter((o) => o.shippedAt?.slice(0, 10) === today).length;
+  const shippedOnDate = db.orders.filter((o) => o.shippedAt?.slice(0, 10) === date).length;
 
   const edited = round.filter((o) => o.editedAfterAccept);
   const inserted = round.filter((o) => o.insertedAfterCutoff);
   const cancelledAfter = db.orders
-    .filter((o) => o.status === 'cancelled' && o.acceptedAt && o.roundDate >= today)
+    .filter((o) => o.status === 'cancelled' && o.acceptedAt && o.roundDate === date)
     .slice(-3);
 
   return (
     <Stack>
-      <PageHeader title="แดชบอร์ดโรงงาน" pending />
+      <PageHeader title="แดชบอร์ดโรงงาน" />
       <RoleViewSwitch value="/dashboard/factory" />
-      <OrderStatusStats orders={db.orders} />
-      <Alert color="gold" variant="light">
-        <Group justify="space-between">
-          <Text size="sm">
-            รอบตัดถัดไป: {cutoff.isToday ? 'วันนี้' : formatThaiDate(cutoff.roundDate, 'D MMM')} 12:00 น.
-            · Order ในรอบนี้ {roundOrders(db, cutoff.roundDate).length} รายการ
-          </Text>
-          <Button size="xs" variant="default" component={Link} to="/factory">
+      <CutoffBanner
+        roundDate={cutoff.roundDate}
+        isToday={cutoff.isToday}
+        orders={roundOrders(db, cutoff.roundDate).length}
+        right={
+          <Button size="compact-xs" variant="default" component={Link} to="/factory">
             ไปที่คิว Order
           </Button>
-        </Group>
-      </Alert>
-      <StatGrid
-        items={[
-          {
-            label: 'รอโรงงานรับ',
-            value: db.orders.filter((o) => o.status === 'confirmed' && o.roundDate <= today).length,
-            color: ORDER_STATUS_COLOR.confirmed,
-            to: '/factory',
-          },
-          {
-            label: 'รับแล้ว รอเลข Tracking',
-            value: db.orders.filter((o) => o.status === 'in_transit').length,
-            color: ORDER_STATUS_COLOR.in_transit,
-            to: '/factory/shipping',
-          },
-          { label: 'จัดส่งแล้ววันนี้', value: shippedToday, color: 'green', to: '/factory/shipping' },
-        ]}
+        }
       />
+      {/* Same header as the Sales/Admin view: the picked day drives the whole page */}
+      <Stack gap={6}>
+        <DashboardDayHeader
+          day={date}
+          onChange={(v) => void navigate({ search: dashboardDateSearch(v, today), replace: true })}
+        />
+        <StatGrid
+          items={[
+            {
+              label: 'รอโรงงานรับ',
+              value: (
+                <OrderCount
+                  n={
+                    db.orders.filter((o) => o.status === 'confirmed' && o.roundDate <= date).length
+                  }
+                />
+              ),
+              color: ORDER_STATUS_COLOR.confirmed,
+              link: { to: '/factory', search: { round: date } },
+            },
+            {
+              // Factory has accepted (in_transit) but not shipped yet
+              label: 'รับแล้ว',
+              value: (
+                <OrderCount
+                  n={
+                    db.orders.filter((o) => o.status === 'in_transit' && o.roundDate <= date).length
+                  }
+                />
+              ),
+              color: ORDER_STATUS_COLOR.in_transit,
+              to: '/factory/shipping',
+            },
+            {
+              // Accepted, packed, label printed and handed to the carrier (tracking recorded)
+              label: `จัดส่งแล้ว${dayText}`,
+              value: <OrderCount n={shippedOnDate} />,
+              color: 'green',
+              to: '/factory/shipping',
+            },
+          ]}
+        />
+      </Stack>
       <SectionCard
-        title={`คิวรอบ ${formatThaiDate(today, 'D MMM')} 12:00 แยกตามขนส่ง`}
+        title={`คิว${dayText} แยกตามขนส่ง`}
         actions={
-          <Button size="xs" variant="subtle" component={Link} to="/factory">
+          <Button
+            size="xs"
+            variant="subtle"
+            renderRoot={(props) => <Link {...props} to="/factory" search={{ round: date }} />}
+          >
             ดูคิวทั้งหมด ({queueTotal})
           </Button>
         }
       >
         {queueTotal === 0 ? (
-          <Text c="dimmed">ไม่มี Order ในคิวรอบนี้</Text>
+          <Text c="dimmed">ไม่มี Order ในคิว{dayText}</Text>
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="xs">
             {queues.map((q) => (
@@ -103,7 +130,8 @@ function FactoryDashboardPage() {
                 key={q.carrierId}
                 queue={q}
                 name={db.carriers.find((c) => c.id === q.carrierId)?.name ?? q.carrierId}
-                round={today}
+                round={date}
+                products={db.products}
               />
             ))}
           </SimpleGrid>
@@ -111,9 +139,19 @@ function FactoryDashboardPage() {
       </SectionCard>
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <SectionCard
-          title="สรุปยอดผลิตรอบนี้"
+          title={`สรุปยอดส่งทั้งหมด${isToday ? dayText : ` ${dayText}`}`}
           actions={
-            <Button size="xs" variant="subtle" component={Link} to="/factory/production">
+            <Button
+              size="xs"
+              variant="subtle"
+              renderRoot={(props) => (
+                <Link
+                  {...props}
+                  to="/factory/shipping"
+                  search={{ date: isToday ? undefined : date }}
+                />
+              )}
+            >
               ดูทั้งหมด
             </Button>
           }
@@ -179,57 +217,61 @@ function FactoryDashboardPage() {
   );
 }
 
-/** Bar and legend use the order status colors, so they match the status badges */
-const QUEUE_COLOR = {
-  waiting: ORDER_STATUS_COLOR.confirmed,
-  accepted: ORDER_STATUS_COLOR.in_transit,
-};
-
-/** One carrier's queue for the round; opens the factory queue filtered to that round and carrier */
+/**
+ * One carrier's queue for the day: name, order count and units per product.
+ * Opens the factory queue filtered to that round and carrier.
+ */
 function CarrierQueueCard({
   queue,
   name,
   round,
+  products,
 }: {
   queue: CarrierQueue;
   name: string;
   round: string;
+  products: MockProduct[];
 }) {
-  const { total, waiting, accepted, progress } = queue;
-  const pct = (n: number) => (total === 0 ? 0 : (n / total) * 100);
+  const { total } = queue;
+  // Units to ship per product, in catalog order (e.g. เต้าหู้ 40 ชิ้น · น้ำจิ้ม 2 ชุด)
+  const units = products.filter((p) => (queue.qty[p.id] ?? 0) > 0);
   return (
     <DrillCard
       title={name}
       value={total}
       unit="Order"
-      badge={total > 0 ? `รับแล้ว ${progress}%` : undefined}
       muted={total === 0}
       compact
       link={linkOptions({ to: '/factory', search: { round, carrier: queue.carrierId } })}
       linkLabel={`ดูคิว ${name} ${total} Order`}
     >
-      <Progress.Root size={10} radius="xl">
-        <Progress.Section value={pct(waiting)} color={QUEUE_COLOR.waiting} />
-        <Progress.Section value={pct(accepted)} color={QUEUE_COLOR.accepted} />
-      </Progress.Root>
-      <Group gap="sm" wrap="wrap">
-        <QueueCount color={QUEUE_COLOR.waiting} label="รอรับ" value={waiting} />
-        <QueueCount color={QUEUE_COLOR.accepted} label="รับแล้ว" value={accepted} />
-      </Group>
+      {units.length > 0 && (
+        <Group gap="md" wrap="wrap">
+          {units.map((p) => (
+            <Text key={p.id} size="sm">
+              {p.shortName}{' '}
+              <Text span fw={700}>
+                {formatNumber(queue.qty[p.id] ?? 0)}
+              </Text>{' '}
+              <Text span size="xs" c="dimmed">
+                {p.unit}
+              </Text>
+            </Text>
+          ))}
+        </Group>
+      )}
     </DrillCard>
   );
 }
 
-function QueueCount({ color, label, value }: { color: string; label: string; value: number }) {
+/** Figure with a small "Order" unit after it, for the stat tiles */
+function OrderCount({ n }: { n: number }) {
   return (
-    <Group gap={4} wrap="nowrap">
-      <ColorSwatch color={`var(--mantine-color-${color}-6)`} size={8} withShadow={false} />
-      <Text size="xs" c="dimmed">
-        {label}
+    <>
+      {n}{' '}
+      <Text span fz="xs" fw={500} c="dimmed">
+        Order
       </Text>
-      <Text size="xs" fw={700}>
-        {value}
-      </Text>
-    </Group>
+    </>
   );
 }

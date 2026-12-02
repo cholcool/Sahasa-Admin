@@ -158,7 +158,7 @@ function AccountingDocumentsPage() {
               },
               { accessor: 'type', title: 'ประเภท' },
               { accessor: 'orderNumber', title: 'อ้างอิง Order' },
-              { accessor: 'customerName', title: 'ลูกค้า' },
+              { accessor: 'customerName', title: 'ชื่อติดต่อ' },
               {
                 accessor: 'billing',
                 title: 'บิล',

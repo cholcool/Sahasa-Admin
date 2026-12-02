@@ -13,12 +13,14 @@ import { CancelOrderModal, ConfirmPaymentModal } from '@/features/orders/compone
 import { OrderStatusBadge } from '@/features/orders/components/OrderStatusBadge';
 import { OrderStatusStepper } from '@/features/orders/components/OrderStatusStepper';
 import { SlipThumbnails } from '@/features/orders/components/SlipThumbnails';
+import { TrackingInput } from '@/features/orders/components/TrackingInput';
 import { CHANNEL_LABEL_TH, DELIVERY_STATE, PAYMENT_STATE } from '@/features/orders/labels';
 import { lineTotal, orderTotals } from '@/features/orders/order-math';
 import { formatThaiDate } from '@/lib/dayjs';
 import { formatBaht, formatNumber } from '@/lib/format';
 import { notifyDone } from '@/lib/notify';
 import { ResponsiveTable } from '@/components/ui/ResponsiveTable';
+import { vatRowLabel } from '@/features/orders/vat-mode';
 
 /** 03-04 Order detail (SRS 8, 9, 15) */
 export const Route = createFileRoute('/_app/orders/$orderId/')({
@@ -48,12 +50,12 @@ function OrderDetailPage() {
     );
   }
 
-  const totals = orderTotals(order.lines, order.shippingFee);
+  const totals = orderTotals(order.lines, order.vatMode);
+  const vatLabel = vatRowLabel(order.vatMode ?? 'none');
   const doc = documentFor(db, order.orderNumber);
   const open = !['cancelled', 'delivered', 'in_transit'].includes(order.status);
   const editable = ['received', 'confirmed', 'in_transit'].includes(order.status);
   const history = [...order.history].toReversed();
-  const short = order.lines.some((l) => l.shippedQty !== undefined && l.shippedQty < l.qty);
 
   return (
     <Stack>
@@ -110,7 +112,6 @@ function OrderDetailPage() {
                   <Table.Tr>
                     <Table.Th>สินค้า</Table.Th>
                     <Table.Th ta="right">จำนวน</Table.Th>
-                    {short && <Table.Th ta="right">ส่งจริง</Table.Th>}
                     <Table.Th ta="right">ราคา</Table.Th>
                     <Table.Th ta="right">รวม (฿)</Table.Th>
                   </Table.Tr>
@@ -120,18 +121,6 @@ function OrderDetailPage() {
                     <Table.Tr key={l.productId}>
                       <Table.Td>{l.name}</Table.Td>
                       <Table.Td ta="right">{l.qty}</Table.Td>
-                      {short && (
-                        <Table.Td
-                          ta="right"
-                          c={
-                            l.shippedQty !== undefined && l.shippedQty < l.qty
-                              ? 'orange'
-                              : undefined
-                          }
-                        >
-                          {l.shippedQty ?? l.qty}
-                        </Table.Td>
-                      )}
                       <Table.Td ta="right">{formatNumber(l.price)}</Table.Td>
                       <Table.Td ta="right">{formatNumber(lineTotal(l))}</Table.Td>
                     </Table.Tr>
@@ -140,10 +129,12 @@ function OrderDetailPage() {
               </ResponsiveTable>
               <Stack gap={6} mt="md">
                 <KeyValue label="ยอดสินค้า">{formatBaht(totals.items)}</KeyValue>
-                <KeyValue label="ค่าส่ง">{formatBaht(totals.shipping)}</KeyValue>
+                {vatLabel && (
+                  <KeyValue label={vatLabel}>{formatBaht(totals.vat, { decimals: true })}</KeyValue>
+                )}
                 <Divider />
                 <KeyValue label="ยอดรวม">
-                  <b>{formatBaht(totals.total)}</b>
+                  <b>{formatBaht(totals.total, { decimals: Boolean(vatLabel) })}</b>
                 </KeyValue>
               </Stack>
             </SectionCard>
@@ -209,7 +200,17 @@ function OrderDetailPage() {
               <Stack gap={6}>
                 <KeyValue label="ขนส่ง">{carrierName(order.carrierId, true)}</KeyValue>
                 <KeyValue label="รอบการส่ง">{roundText(order.roundDate)}</KeyValue>
-                <KeyValue label="เลข Tracking">{order.tracking ?? '—'}</KeyValue>
+                {/* In transit: sales enters the tracking number, which completes the delivery */}
+                {order.status === 'in_transit' && !order.tracking ? (
+                  <Stack gap={4}>
+                    <Text size="sm" c="dimmed">
+                      เลข Tracking
+                    </Text>
+                    <TrackingInput key={order.orderNumber} order={order} />
+                  </Stack>
+                ) : (
+                  <KeyValue label="เลข Tracking">{order.tracking ?? '—'}</KeyValue>
+                )}
                 <KeyValue label="สถานะการจัดส่ง">
                   <StatusBadge color={DELIVERY_STATE[order.delivery].color}>
                     {DELIVERY_STATE[order.delivery].label}

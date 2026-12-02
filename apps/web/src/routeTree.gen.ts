@@ -23,7 +23,6 @@ import { Route as AppAccountingReconcileRouteImport } from './routes/_app/accoun
 import { Route as AppDashboardFactoryRouteImport } from './routes/_app/dashboard/factory'
 import { Route as AppFactoryIndexRouteImport } from './routes/_app/factory/index'
 import { Route as AppFactoryPrintRouteImport } from './routes/_app/factory/print'
-import { Route as AppFactoryProductionRouteImport } from './routes/_app/factory/production'
 import { Route as AppFactoryShippingRouteImport } from './routes/_app/factory/shipping'
 import { Route as AppMasterIndexRouteImport } from './routes/_app/master/index'
 import { Route as AppMasterCancelReasonsRouteImport } from './routes/_app/master/cancel-reasons'
@@ -124,11 +123,6 @@ const AppFactoryIndexRoute = AppFactoryIndexRouteImport.update({
 const AppFactoryPrintRoute = AppFactoryPrintRouteImport.update({
   id: '/factory/print',
   path: '/factory/print',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFactoryProductionRoute = AppFactoryProductionRouteImport.update({
-  id: '/factory/production',
-  path: '/factory/production',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFactoryShippingRoute = AppFactoryShippingRouteImport.update({
@@ -299,7 +293,6 @@ export interface FileRoutesByFullPath {
   '/accounting/reconcile': typeof AppAccountingReconcileRoute
   '/dashboard/factory': typeof AppDashboardFactoryRoute
   '/factory/print': typeof AppFactoryPrintRoute
-  '/factory/production': typeof AppFactoryProductionRoute
   '/factory/shipping': typeof AppFactoryShippingRoute
   '/master/cancel-reasons': typeof AppMasterCancelReasonsRoute
   '/master/carriers': typeof AppMasterCarriersRoute
@@ -346,7 +339,6 @@ export interface FileRoutesByTo {
   '/accounting/reconcile': typeof AppAccountingReconcileRoute
   '/dashboard/factory': typeof AppDashboardFactoryRoute
   '/factory/print': typeof AppFactoryPrintRoute
-  '/factory/production': typeof AppFactoryProductionRoute
   '/factory/shipping': typeof AppFactoryShippingRoute
   '/master/cancel-reasons': typeof AppMasterCancelReasonsRoute
   '/master/carriers': typeof AppMasterCarriersRoute
@@ -395,7 +387,6 @@ export interface FileRoutesById {
   '/_app/accounting/reconcile': typeof AppAccountingReconcileRoute
   '/_app/dashboard/factory': typeof AppDashboardFactoryRoute
   '/_app/factory/print': typeof AppFactoryPrintRoute
-  '/_app/factory/production': typeof AppFactoryProductionRoute
   '/_app/factory/shipping': typeof AppFactoryShippingRoute
   '/_app/master/cancel-reasons': typeof AppMasterCancelReasonsRoute
   '/_app/master/carriers': typeof AppMasterCarriersRoute
@@ -444,7 +435,6 @@ export interface FileRouteTypes {
     | '/accounting/reconcile'
     | '/dashboard/factory'
     | '/factory/print'
-    | '/factory/production'
     | '/factory/shipping'
     | '/master/cancel-reasons'
     | '/master/carriers'
@@ -491,7 +481,6 @@ export interface FileRouteTypes {
     | '/accounting/reconcile'
     | '/dashboard/factory'
     | '/factory/print'
-    | '/factory/production'
     | '/factory/shipping'
     | '/master/cancel-reasons'
     | '/master/carriers'
@@ -539,7 +528,6 @@ export interface FileRouteTypes {
     | '/_app/accounting/reconcile'
     | '/_app/dashboard/factory'
     | '/_app/factory/print'
-    | '/_app/factory/production'
     | '/_app/factory/shipping'
     | '/_app/master/cancel-reasons'
     | '/_app/master/carriers'
@@ -682,13 +670,6 @@ declare module '@tanstack/react-router' {
       path: '/factory/print'
       fullPath: '/factory/print'
       preLoaderRoute: typeof AppFactoryPrintRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/factory/production': {
-      id: '/_app/factory/production'
-      path: '/factory/production'
-      fullPath: '/factory/production'
-      preLoaderRoute: typeof AppFactoryProductionRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/factory/shipping': {
@@ -918,7 +899,6 @@ interface AppRouteChildren {
   AppAccountingReconcileRoute: typeof AppAccountingReconcileRoute
   AppDashboardFactoryRoute: typeof AppDashboardFactoryRoute
   AppFactoryPrintRoute: typeof AppFactoryPrintRoute
-  AppFactoryProductionRoute: typeof AppFactoryProductionRoute
   AppFactoryShippingRoute: typeof AppFactoryShippingRoute
   AppMasterCancelReasonsRoute: typeof AppMasterCancelReasonsRoute
   AppMasterCarriersRoute: typeof AppMasterCarriersRoute
@@ -961,7 +941,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountingReconcileRoute: AppAccountingReconcileRoute,
   AppDashboardFactoryRoute: AppDashboardFactoryRoute,
   AppFactoryPrintRoute: AppFactoryPrintRoute,
-  AppFactoryProductionRoute: AppFactoryProductionRoute,
   AppFactoryShippingRoute: AppFactoryShippingRoute,
   AppMasterCancelReasonsRoute: AppMasterCancelReasonsRoute,
   AppMasterCarriersRoute: AppMasterCarriersRoute,

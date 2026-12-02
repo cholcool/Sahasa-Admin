@@ -16,18 +16,45 @@ describe('lineTotal', () => {
 });
 
 describe('orderTotals', () => {
-  it('รวมยอดสินค้าและค่าส่งตาม prototype', () => {
-    const totals = orderTotals(
-      [
-        { qty: 5, price: 190 },
-        { qty: 2, price: 125 },
-      ],
-      50,
-    );
-    expect(totals).toEqual({ items: 1200, shipping: 50, total: 1250 });
+  it('รวมยอดสินค้า ไม่มีค่าส่ง', () => {
+    const totals = orderTotals([
+      { qty: 5, price: 190 },
+      { qty: 2, price: 125 },
+    ]);
+    expect(totals).toEqual({ items: 1200, itemsBeforeVat: 1200, vat: 0, total: 1200 });
   });
 
-  it('ไม่มีสินค้าได้ยอดเป็นค่าส่งอย่างเดียว', () => {
-    expect(orderTotals([], 50).total).toBe(50);
+  it('ไม่มีสินค้ายอดเป็นศูนย์', () => {
+    expect(orderTotals([]).total).toBe(0);
+  });
+});
+
+describe('orderTotals กับ VAT', () => {
+  const lines = [{ qty: 10, price: 23 }]; // 230 บาท
+
+  it('No Vat: ไม่คำนวณ VAT', () => {
+    expect(orderTotals(lines, 'none')).toMatchObject({ vat: 0, total: 230 });
+  });
+
+  it('Include Vat: 230 มี VAT รวมอยู่แล้ว 15.05 ยอดรวมไม่เปลี่ยน', () => {
+    expect(orderTotals(lines, 'included')).toMatchObject({
+      items: 230,
+      itemsBeforeVat: 214.95,
+      vat: 15.05,
+      total: 230,
+    });
+  });
+
+  it('Exclude Vat: บวก VAT 7% ของ 230 = 16.10 เข้าไปในยอด', () => {
+    expect(orderTotals(lines, 'excluded')).toMatchObject({
+      items: 230,
+      itemsBeforeVat: 230,
+      vat: 16.1,
+      total: 246.1,
+    });
+  });
+
+  it('ไม่มีสินค้า VAT เป็นศูนย์', () => {
+    expect(orderTotals([], 'excluded')).toMatchObject({ vat: 0, total: 0 });
   });
 });

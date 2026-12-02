@@ -67,7 +67,6 @@ function SalesReportPage() {
         sales: lines.reduce((s, l) => s + l.qty * l.price, 0),
       };
     });
-  const shipping = filter.productId ? 0 : sold.reduce((s, o) => s + o.shippingFee, 0);
 
   return (
     <Stack>
@@ -84,7 +83,6 @@ function SalesReportPage() {
             ช่องทาง: CHANNEL_LABEL_TH[o.channel],
             ลูกค้า: o.customerName,
             สินค้า: o.lines.map((l) => `${l.name} x${l.qty}`).join(' / '),
-            ค่าส่ง: o.shippingFee,
             ยอดรวม: o.total,
             สถานะ: o.status,
           }))
@@ -166,13 +164,6 @@ function SalesReportPage() {
                   <Table.Td ta="right">{formatBaht(p.sales)}</Table.Td>
                 </Table.Tr>
               ))}
-              {shipping > 0 && (
-                <Table.Tr>
-                  <Table.Td>ค่าส่ง</Table.Td>
-                  <Table.Td />
-                  <Table.Td ta="right">{formatBaht(shipping)}</Table.Td>
-                </Table.Tr>
-              )}
             </Table.Tbody>
             <Table.Tfoot>
               <Table.Tr fw={700}>

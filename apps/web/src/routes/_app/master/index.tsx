@@ -18,14 +18,14 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { saveProduct, savePriceRule, saveShippingRule } from '@/features/mock/actions';
-import { PRICE_GROUPS, REGION_LABEL } from '@/features/mock/pricing';
+import { saveProduct, savePriceRule } from '@/features/mock/actions';
+import { PRICE_GROUPS } from '@/features/mock/pricing';
 import { useMockDb } from '@/features/mock/store';
 import type { MockProduct } from '@/features/mock/types';
 import { CHANNEL_LABEL_TH } from '@/features/orders/labels';
 import { formatNumber } from '@/lib/format';
 
-/** 08-01 Products, price rules and shipping fees (SRS 50; data from Project Detail › ราคาสินค้า) */
+/** 08-01 Products and price rules (SRS 50; data from Project Detail › ราคาสินค้า) */
 export const Route = createFileRoute('/_app/master/')({
   component: ProductsPage,
 });
@@ -57,7 +57,7 @@ function ProductsPage() {
     <Stack>
       <PageHeader
         title="สินค้า"
-        description="รหัส ชื่อ หน่วย ราคาตามเงื่อนไข และค่าขนส่งเรียกเก็บ"
+        description="รหัส ชื่อ หน่วย และราคาตามเงื่อนไข"
         actions={
           <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
             เพิ่มสินค้า
@@ -65,8 +65,8 @@ function ProductsPage() {
         }
       />
       <Alert color="blue" variant="light">
-        ราคาและค่าส่งนำมาจาก Project Detail › ราคาสินค้า · แก้ตัวเลขในตารางแล้วกดออกจากช่อง
-        ระบบจะใช้ราคาใหม่กับ Order ที่สร้างหรือแก้ไขหลังจากนี้
+        ราคานำมาจาก Project Detail › ราคาสินค้า · แก้ตัวเลขในตารางแล้วกดออกจากช่อง ระบบจะใช้ราคาใหม่กับ Order
+        ที่สร้างหรือแก้ไขหลังจากนี้
       </Alert>
       <Paper withBorder radius="lg" p="md">
         <ResponsiveDataTable
@@ -154,47 +154,6 @@ function ProductsPage() {
             },
           ]}
         />
-      </SectionCard>
-
-      <SectionCard title="ค่าขนส่งเรียกเก็บ">
-        <ResponsiveDataTable
-          withTableBorder
-          borderRadius="md"
-          records={db.shippingRules}
-          columns={[
-            { accessor: 'sheetRow', title: 'แถว', width: 60 },
-            { accessor: 'condition', title: 'เงื่อนไข' },
-            {
-              accessor: 'applies',
-              title: 'ใช้กับ',
-              render: (r) => (
-                <Text size="xs">
-                  {r.sauceOnly
-                    ? 'Order ที่มีแต่น้ำจิ้ม'
-                    : r.channels
-                      ? r.channels.map((c) => CHANNEL_LABEL_TH[c]).join(', ')
-                      : 'ทุกช่องทาง'}
-                  {r.region && ` · ${REGION_LABEL[r.region]}`}
-                </Text>
-              ),
-            },
-            {
-              accessor: 'fee',
-              title: 'ค่าส่ง (บาท/ครั้ง)',
-              textAlign: 'right',
-              render: (r) => (
-                <PriceInput
-                  key={`${r.id}-${r.fee}`}
-                  value={r.fee}
-                  onSave={(v) => saveShippingRule(r.id, v)}
-                />
-              ),
-            },
-          ]}
-        />
-        <Text size="xs" c="dimmed" mt="xs">
-          หน้าร้าน / รับที่ร้าน ไม่คิดค่าส่ง · Lazada นอก กทม./ภาคใต้ ไม่มีในตาราง ใช้ 100 บาทไปก่อน
-        </Text>
       </SectionCard>
 
       {editing && (

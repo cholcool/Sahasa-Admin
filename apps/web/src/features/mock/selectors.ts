@@ -1,7 +1,7 @@
 import type { Channel, OrderStatus } from '@sahasa/shared';
 import { dayjs, formatThaiDate } from '@/lib/dayjs';
 import { MOCK_CARRIERS } from './catalog';
-import { type PriceGroup, shippingFee, unitPrice } from './pricing';
+import { type PriceGroup, unitPrice } from './pricing';
 import type { CarrierId, MockDb, MockOrder, MockProduct } from './types';
 
 // Read-only helpers that turn the mock database into what each page shows
@@ -65,14 +65,6 @@ export function productQty(orders: MockOrder[]): Record<string, number> {
 }
 
 export const isActive = (o: MockOrder) => o.status !== 'cancelled';
-
-/**
- * "Shipped short" is not an order status (Q6): it is derived from the shipped quantities,
- * like the real system derives it from shipment_items.
- */
-export function isShortShipped(o: MockOrder): boolean {
-  return o.lines.some((l) => l.shippedQty !== undefined && l.shippedQty < l.qty);
-}
 
 /** Orders in the factory for a round: confirmed or later, not cancelled */
 export function roundOrders(db: MockDb, roundDate: string): MockOrder[] {
@@ -142,11 +134,7 @@ export function stockOnHand(db: MockDb, productId: string, until?: string): numb
   const shipped = db.orders
     .filter((o) => o.shippedAt && (!until || o.shippedAt <= until))
     .reduce(
-      (s, o) =>
-        s +
-        o.lines
-          .filter((l) => l.productId === productId)
-          .reduce((q, l) => q + (l.shippedQty ?? l.qty), 0),
+      (s, o) => s + o.lines.filter((l) => l.productId === productId).reduce((q, l) => q + l.qty, 0),
       0,
     );
   return received - shipped;
@@ -184,19 +172,6 @@ export function linePrice(
 ): number {
   const base = db.products.find((p) => p.id === productId)?.basePrice ?? 0;
   return unitPrice(db.priceRules, productId, channel, qty, group, base);
-}
-
-/** Shipping fee for an order from the shipping rules */
-export function orderShipping(
-  db: MockDb,
-  input: { channel: Channel; carrierId: CarrierId; address: string; productIds: string[] },
-) {
-  return shippingFee(db.shippingRules, {
-    channel: input.channel,
-    pickUp: input.carrierId === 'store',
-    address: input.address,
-    productIds: input.productIds,
-  });
 }
 
 /** Next 12:00 cut-off from `now` and the time left, e.g. "1 ชม. 25 นาที" */
@@ -248,7 +223,7 @@ export function stockMovements(db: MockDb, until?: string): StockMove[] {
         ref: o.orderNumber,
         productId: l.productId,
         in: 0,
-        out: l.shippedQty ?? l.qty,
+        out: l.qty,
         by: 'ระบบ',
       });
     }
