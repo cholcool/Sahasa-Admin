@@ -15,9 +15,12 @@ export class ApiError extends Error {
  * without a database: `pnpm dev:mock`, or `VITE_MOCK_API=true` in apps/web/.env.development.local
  * (git-ignored, per machine) to make plain `pnpm dev` use it. Never on in a production build.
  */
-const USE_MOCK_API =
+export const USE_MOCK_API =
   import.meta.env.DEV &&
   (import.meta.env.MODE === 'mock' || String(import.meta.env.VITE_MOCK_API) === 'true');
+
+/** Prefilled on the login page in mock mode (mock-api accepts any password) */
+export const MOCK_LOGIN = { email: 'admin@sahasa.test', password: 'mock' } as const;
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
