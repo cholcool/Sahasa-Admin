@@ -5,6 +5,7 @@ import {
   Button,
   Group,
   Paper,
+  Pill,
   Select,
   Stack,
   Text,
@@ -22,6 +23,7 @@ import { AnchorLink } from '@/components/ui/links';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryModals';
+import { packText } from '@/features/factory/packing-list';
 import { filterQueue, type QueueFilter } from '@/features/factory/queue-filter';
 import { factoryQueueSearchSchema, QUEUE_STATUSES } from '@/features/factory/queue-search';
 import { acceptOrders } from '@/features/mock/actions';
@@ -50,12 +52,19 @@ function FactoryQueuePage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const round = search.round ?? today;
-  const filter: QueueFilter = { q: search.q, carrier: search.carrier, status: search.status };
+  const filter: QueueFilter = {
+    q: search.q,
+    carrier: search.carrier,
+    status: search.status,
+    tofu: search.tofu,
+    sauce: search.sauce,
+  };
+  const hasPack = filter.tofu !== undefined || filter.sauce !== undefined;
   const setFilter = (patch: Partial<QueueFilter>) => {
     setSelected([]);
     void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   };
-  const hasFilter = Boolean(filter.q || filter.carrier || filter.status);
+  const hasFilter = Boolean(filter.q || filter.carrier || filter.status || hasPack);
   const setRound = (value: string) =>
     void navigate({ search: (prev) => ({ ...prev, round: value === today ? undefined : value }) });
   const [selected, setSelected] = useState<MockOrder[]>([]);
@@ -71,14 +80,14 @@ function FactoryQueuePage() {
           (o.status === 'cancelled' && o.acceptedAt)),
     )
     .toSorted((a, b) => a.orderedAt.localeCompare(b.orderedAt));
-  const rows = filterQueue(inRound, filter);
+  const rows = filterQueue(inRound, filter, undefined, db.products);
   const paging = useClientPagination(
     rows,
-    `${round}|${filter.q}|${filter.carrier}|${filter.status}`,
+    `${round}|${filter.q}|${filter.carrier}|${filter.status}|${filter.tofu}|${filter.sauce}`,
   );
   // Option counts follow the other filters, like the order list
-  const byCarrier = filterQueue(inRound, filter, 'carrier');
-  const byStatus = filterQueue(inRound, filter, 'status');
+  const byCarrier = filterQueue(inRound, filter, 'carrier', db.products);
+  const byStatus = filterQueue(inRound, filter, 'status', db.products);
 
   return (
     <Stack>
@@ -130,6 +139,22 @@ function FactoryQueuePage() {
               onChange={(v) => setFilter({ status: QUEUE_STATUSES.find((st) => st === v) })}
             />
           </Group>
+          {/* Packing-list filter, set from the factory dashboard (no field of its own) */}
+          {hasPack && (
+            <Group gap="xs">
+              <Text size="sm" c="dimmed">
+                Packing list
+              </Text>
+              <Pill
+                size="md"
+                withRemoveButton
+                removeButtonProps={{ 'aria-label': 'ล้างตัวกรอง Packing list' }}
+                onRemove={() => setFilter({ tofu: undefined, sauce: undefined })}
+              >
+                {packText(filter, db.products)}
+              </Pill>
+            </Group>
+          )}
           <Group justify="space-between">
             <Group gap="xs">
               <Text size="sm">
@@ -141,7 +166,15 @@ function FactoryQueuePage() {
                   variant="subtle"
                   color="gray"
                   leftSection={<IconFilterOff size={14} />}
-                  onClick={() => setFilter({ q: undefined, carrier: undefined, status: undefined })}
+                  onClick={() =>
+                    setFilter({
+                      q: undefined,
+                      carrier: undefined,
+                      status: undefined,
+                      tofu: undefined,
+                      sauce: undefined,
+                    })
+                  }
                 >
                   ล้างตัวกรอง
                 </Button>

@@ -15,6 +15,20 @@ export interface CarrierQueue {
 
 const QUEUE_STATUSES: MockOrder['status'][] = ['confirmed', 'in_transit'];
 
+/** Orders in the factory queue of one ship round (optionally one carrier), as on the dashboard cards */
+export function roundQueueOrders<T extends Pick<MockOrder, 'status' | 'carrierId' | 'roundDate'>>(
+  orders: T[],
+  roundDate: string,
+  carrierId?: CarrierId,
+): T[] {
+  return orders.filter(
+    (o) =>
+      o.roundDate === roundDate &&
+      QUEUE_STATUSES.includes(o.status) &&
+      (carrierId === undefined || o.carrierId === carrierId),
+  );
+}
+
 /**
  * Factory queue of one ship round split by carrier, for the factory dashboard cards.
  * Same orders as the /factory queue page (cancelled orders are left out).
@@ -24,9 +38,7 @@ export function roundQueueByCarrier(
   roundDate: string,
   carrierIds: CarrierId[],
 ): CarrierQueue[] {
-  const queue = orders.filter(
-    (o) => o.roundDate === roundDate && QUEUE_STATUSES.includes(o.status),
-  );
+  const queue = roundQueueOrders(orders, roundDate);
   return carrierIds.map((carrierId) => {
     const mine = queue.filter((o) => o.carrierId === carrierId);
     const count = (s: MockOrder['status']) => mine.filter((o) => o.status === s).length;

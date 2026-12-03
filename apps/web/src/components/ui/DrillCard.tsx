@@ -1,4 +1,4 @@
-import { ColorSwatch, Group, Paper, Stack, Text } from '@mantine/core';
+import { ColorSwatch, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -18,7 +18,9 @@ export interface DrillCardProps {
   children?: ReactNode;
   /** Where the card opens; cards without a link are not clickable */
   link?: LinkProps;
-  /** Accessible name for the link, e.g. "ดูคิว Inter Express" */
+  /** Opens something in place (e.g. a modal) instead of a page; ignored when `link` is set */
+  onClick?: () => void;
+  /** Accessible name for the link or button, e.g. "ดูคิว Inter Express" */
   linkLabel?: string;
   /** Show the card faded, e.g. when its value is zero */
   muted?: boolean;
@@ -35,10 +37,12 @@ export function DrillCard({
   badge,
   children,
   link,
+  onClick,
   linkLabel,
   muted,
   compact,
 }: DrillCardProps) {
+  const clickable = Boolean(link || onClick);
   const figure = (
     <Group gap={compact ? 4 : 6} align="baseline" wrap="nowrap">
       <Text fz={compact ? 18 : 26} fw={compact ? 700 : 600} lh={1.1} className={classes.num}>
@@ -57,7 +61,7 @@ export function DrillCard({
       radius={compact ? 'md' : 'lg'}
       p={compact ? 'sm' : 'md'}
       h="100%"
-      className={link ? `${classes.drillCard} ${classes.statLink}` : classes.drillCard}
+      className={clickable ? `${classes.drillCard} ${classes.statLink}` : classes.drillCard}
       data-muted={muted || undefined}
     >
       <Stack gap={compact ? 8 : 'xs'} h="100%">
@@ -77,7 +81,7 @@ export function DrillCard({
                 {badge}
               </Text>
             )}
-            {link && <IconChevronRight size={16} className={classes.barChevron} aria-hidden />}
+            {clickable && <IconChevronRight size={16} className={classes.barChevron} aria-hidden />}
           </Group>
         </Group>
         {!compact && figure}
@@ -85,6 +89,19 @@ export function DrillCard({
       </Stack>
     </Paper>
   );
+  if (!link && onClick)
+    return (
+      <UnstyledButton
+        onClick={onClick}
+        className={classes.drillLink}
+        w="100%"
+        ta="left"
+        aria-label={linkLabel}
+        aria-haspopup="dialog"
+      >
+        {body}
+      </UnstyledButton>
+    );
   if (!link) return body;
   return (
     <Link {...link} className={classes.drillLink} aria-label={linkLabel}>

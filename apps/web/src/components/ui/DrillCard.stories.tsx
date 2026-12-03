@@ -1,6 +1,6 @@
 import { Progress } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { DrillCard } from './DrillCard';
 
 const meta = {
@@ -38,5 +38,22 @@ export const Compact: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Inter Express')).toBeInTheDocument();
     await expect(canvas.getByText('7')).toBeInTheDocument();
+  },
+};
+
+export const Clickable: Story = {
+  args: {
+    title: 'Fuze Express',
+    value: 3,
+    unit: 'Order',
+    badge: undefined,
+    color: undefined,
+    compact: true,
+    onClick: fn(),
+    linkLabel: 'ดู Packing list Fuze Express',
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'ดู Packing list Fuze Express' }));
+    await expect(args.onClick).toHaveBeenCalledOnce();
   },
 };

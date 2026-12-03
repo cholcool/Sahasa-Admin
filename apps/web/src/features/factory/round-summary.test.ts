@@ -65,4 +65,12 @@ describe('factoryQueueSearchSchema', () => {
     });
     expect(factoryQueueSearchSchema.parse({ round: 'today', carrier: 'dhl' })).toEqual({});
   });
+
+  it('รับจำนวนเต้าหู้/น้ำจิ้มเป็นตัวเลขหรือ over และทิ้งค่าที่ไม่ถูกต้อง', () => {
+    expect(factoryQueueSearchSchema.parse({ tofu: 10, sauce: 'over' })).toEqual({
+      tofu: 10,
+      sauce: 'over',
+    });
+    expect(factoryQueueSearchSchema.parse({ tofu: -1, sauce: 'many' })).toEqual({});
+  });
 });

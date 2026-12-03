@@ -1,5 +1,5 @@
 import { Button, Group, Paper, SimpleGrid, Stack, Text } from '@mantine/core';
-import { createFileRoute, Link, linkOptions, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AlertItem } from '@/components/ui/AlertItem';
 import { DrillCard } from '@/components/ui/DrillCard';
@@ -11,6 +11,10 @@ import { DashboardDayHeader } from '@/features/dashboard/components/DashboardDay
 import { RoleViewSwitch } from '@/features/dashboard/components/RoleViewSwitch';
 import { dashboardDateSearch, dashboardSearchSchema } from '@/features/dashboard/dashboard-search';
 import { EditedAfterAcceptModal } from '@/features/factory/components/FactoryModals';
+import {
+  PackingListModal,
+  type PackingListTarget,
+} from '@/features/factory/components/PackingListModal';
 import { type CarrierQueue, roundQueueByCarrier } from '@/features/factory/round-summary';
 import { nextCutoff, productQty, roundOrders } from '@/features/mock/selectors';
 import { useMockDb } from '@/features/mock/store';
@@ -35,6 +39,7 @@ function FactoryDashboardPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const cutoff = nextCutoff();
   const [flagged, setFlagged] = useState<MockOrder | null>(null);
+  const [packing, setPacking] = useState<PackingListTarget | null>(null);
 
   const round = roundOrders(db, date);
   const queues = roundQueueByCarrier(
@@ -125,15 +130,18 @@ function FactoryDashboardPage() {
           <Text c="dimmed">ไม่มี Order ในคิว{dayText}</Text>
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="xs">
-            {queues.map((q) => (
-              <CarrierQueueCard
-                key={q.carrierId}
-                queue={q}
-                name={db.carriers.find((c) => c.id === q.carrierId)?.name ?? q.carrierId}
-                round={date}
-                products={db.products}
-              />
-            ))}
+            {queues.map((q) => {
+              const name = db.carriers.find((c) => c.id === q.carrierId)?.name ?? q.carrierId;
+              return (
+                <CarrierQueueCard
+                  key={q.carrierId}
+                  queue={q}
+                  name={name}
+                  products={db.products}
+                  onOpen={() => setPacking({ carrierId: q.carrierId, name })}
+                />
+              );
+            })}
           </SimpleGrid>
         )}
       </SectionCard>
@@ -213,24 +221,31 @@ function FactoryDashboardPage() {
         onClose={() => setFlagged(null)}
         order={flagged}
       />
+      <PackingListModal
+        target={packing}
+        round={date}
+        orders={db.orders}
+        products={db.products}
+        onClose={() => setPacking(null)}
+      />
     </Stack>
   );
 }
 
 /**
  * One carrier's queue for the day: name, order count and units per product.
- * Opens the factory queue filtered to that round and carrier.
+ * Opens the carrier's packing list (sets per tofu × sauce pack) in a modal.
  */
 function CarrierQueueCard({
   queue,
   name,
-  round,
   products,
+  onOpen,
 }: {
   queue: CarrierQueue;
   name: string;
-  round: string;
   products: MockProduct[];
+  onOpen: () => void;
 }) {
   const { total } = queue;
   // Units to ship per product, in catalog order (e.g. เต้าหู้ 40 ชิ้น · น้ำจิ้ม 2 ชุด)
@@ -242,8 +257,8 @@ function CarrierQueueCard({
       unit="Order"
       muted={total === 0}
       compact
-      link={linkOptions({ to: '/factory', search: { round, carrier: queue.carrierId } })}
-      linkLabel={`ดูคิว ${name} ${total} Order`}
+      onClick={total > 0 ? onOpen : undefined}
+      linkLabel={`ดู Packing list ${name} ${total} Order`}
     >
       {units.length > 0 && (
         <Group gap="md" wrap="wrap">

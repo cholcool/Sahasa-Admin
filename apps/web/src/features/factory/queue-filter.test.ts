@@ -39,3 +39,24 @@ describe('matchesQueueText', () => {
     expect(matchesQueueText(orders[0], 'ไม่มี')).toBe(false);
   });
 });
+
+const line = (productId: string, qty: number) => ({ productId, name: productId, qty, price: 1 });
+
+describe('filterQueue · packing list', () => {
+  const products = [
+    { id: 'TOFU', kind: 'tofu' as const },
+    { id: 'SAUCE', kind: 'sauce' as const },
+  ];
+  const packed = [
+    { ...order('ORD-000011', 'inter', 'confirmed'), lines: [line('TOFU', 10), line('SAUCE', 6)] },
+    { ...order('ORD-000012', 'inter', 'confirmed'), lines: [line('TOFU', 10)] },
+    { ...order('ORD-000013', 'nim', 'in_transit'), lines: [line('TOFU', 10), line('SAUCE', 6)] },
+  ];
+
+  it('กรองตามจำนวนเต้าหู้และน้ำจิ้มต่อ Order ร่วมกับขนส่ง', () => {
+    const rows = filterQueue(packed, { carrier: 'inter', tofu: 10, sauce: 6 }, undefined, products);
+    expect(rows.map((o) => o.orderNumber)).toEqual(['ORD-000011']);
+    expect(filterQueue(packed, { tofu: 10, sauce: 0 }, undefined, products)).toHaveLength(1);
+    expect(filterQueue(packed, { tofu: 10 }, undefined, products)).toHaveLength(3);
+  });
+});
