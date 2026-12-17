@@ -95,7 +95,8 @@ apps/api/
 │   └── generated/prisma/     Prisma Client ที่ `prisma generate` สร้าง (ไม่ commit ห้ามแก้)
 ├── test/
 │   └── app.e2e-spec.ts       e2e test: เปิดแอปจริงแล้วยิง HTTP ด้วย supertest
-└── dist/                     ผล build (ไม่ commit) — Hostinger รัน dist/main.js
+├── dist/                     ผล build (ไม่ commit)
+└── server.cjs                entry ของ Hostinger (โหลด dist/main.js ด้วย import())
 ```
 
 **ไฟล์ในหนึ่งโมดูล (`modules/<module>/`)** ทุกโมดูลใช้รูปแบบเดียวกัน:
@@ -303,7 +304,9 @@ Production: **https://portal.sahasa.net** · Hostinger Node.js app แบบ Git
    | Node version        | 22                                                                 |
    | Root directory      | `/`                                                                |
    | Build command       | `pnpm build` (shared → web → api รวม `prisma generate` ไม่ต้องต่อ DB) |
-   | Entry file          | `apps/api/dist/main.js`                                            |
+   | Entry file          | `apps/api/server.cjs` (ห้ามใช้ `dist/main.js` ตรงๆ ดูหมายเหตุใต้ตาราง)  |
+
+   Hostinger โหลด entry file ด้วย `require()` แต่ API เป็น ESM ที่มี top-level await ถ้าชี้ไปที่ `dist/main.js` ตรงๆ จะได้ `ERR_REQUIRE_ASYNC_MODULE` และเว็บขึ้น 503 `server.cjs` จึงเป็นไฟล์ CommonJS ที่โหลดแอปด้วย `import()` อีกที
 
 5. **Environment variables** ใส่ใน hPanel ตาม `apps/api/.env.example` (ค่าจริงเก็บใน `.env.production` ที่ root ของ repo บนเครื่อง cholcool ซึ่งไม่อยู่ใน git (ตัวแปร `DB_*`, `APP_URL`, `HOSTINGER_*` ในไฟล์นั้นเป็นข้อมูลอ้างอิง แอปไม่ได้ใช้ แอปใช้แค่ `DATABASE_URL`))
    - `NODE_ENV=production` (เปิด rate limit และบังคับต้องมี SMTP)

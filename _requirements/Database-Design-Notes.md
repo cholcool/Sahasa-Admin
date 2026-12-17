@@ -294,7 +294,7 @@ packages/shared  zod schema, type, enum สถานะ order
 
 **Deploy (2026-12-08)**
 
-- Production: `https://portal.sahasa.net` (เดิม dashboard.sahasa.net ย้ายเมื่อ 2026-12-17) ใช้ Node.js app ของ Hostinger แบบ Git (branch `main`) ให้ Hostinger build เอง (`pnpm build`, entry `apps/api/dist/main.js`) แทนแผนเดิมที่จะ build บนเครื่อง เพราะง่ายกว่าและทดสอบแล้วว่า build ได้โดยไม่ต้องต่อ DB
+- Production: `https://portal.sahasa.net` (เดิม dashboard.sahasa.net ย้ายเมื่อ 2026-12-17) ใช้ Node.js app ของ Hostinger แบบ Git (branch `main`) ให้ Hostinger build เอง (`pnpm build`, entry `apps/api/server.cjs` ซึ่งโหลด `dist/main.js` ด้วย `import()` เพราะ Hostinger โหลด entry ด้วย `require()` แล้วเจอ `ERR_REQUIRE_ASYNC_MODULE` จาก top-level await จนได้ 503 (พบ 2026-12-17)) แทนแผนเดิมที่จะ build บนเครื่อง เพราะง่ายกว่าและทดสอบแล้วว่า build ได้โดยไม่ต้องต่อ DB
 - `DATABASE_URL` บน Hostinger ใช้ host `127.0.0.1` ไม่ใช้ `localhost`
 - **IP ของผู้ใช้หลัง proxy**: Better Auth อ่าน `X-Forwarded-For` ได้เฉพาะเมื่อมี IP เดียว ถ้ามีหลาย hop ต้องตั้ง `TRUSTED_PROXIES` ไม่อย่างนั้น rate limit นับทุกคนเป็นถังเดียว (ทดสอบแล้วทั้งสองแบบ) ต้องตรวจหลัง deploy ครั้งแรก
 - migration และ seed บน server รันผ่าน SSH ด้วย `db:migrate:prod` / `db:seed:prod` ขั้นตอนเต็มอยู่ใน README หัวข้อ "Deploy บน Hostinger"
