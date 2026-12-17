@@ -252,6 +252,7 @@ packages/shared  zod schema, type, enum สถานะ order
 
 **ต้องเช็กใน hPanel**
 - [x] เวอร์ชัน MariaDB: **11.8.9** (เช็กแล้ว 2026-11-24) ใน Docker ใช้ `mariadb:11.8` ให้ตรงกัน
+- [ ] 2026-12-17: `.env.production` ของ `portal.sahasa.net` ระบุ **MariaDB 10.5** ไม่ตรงกับที่เช็กไว้ ต้องเช็กบน server อีกครั้ง (`SELECT VERSION();` ใน phpMyAdmin) ทดสอบแล้วว่า migration, seed และ e2e ผ่านบน 10.5.29 ด้วย ถ้าเป็น 10.5 จริง ห้ามใช้ฟีเจอร์ที่มีแค่ใน 10.6+ (เช่น ชนิด `UUID`, `INET6`, `JSON_TABLE`) และควรเปลี่ยน Docker เป็น `mariadb:10.5` ให้ตรงกัน
 - [ ] ขนาด database สูงสุดที่ได้ และพื้นที่ disk ที่เหลือ (สำหรับเก็บสลิป)
 - [x] ตอนพัฒนาใช้ MariaDB ใน Docker บนเครื่อง (`docker-compose.yml`) ไม่ต่อ DB ของ Hostinger ตรง
 
@@ -290,6 +291,13 @@ packages/shared  zod schema, type, enum สถานะ order
 - **ปิดใช้งานผู้ใช้** ผ่าน `UsersService.setActive` ลบ session ทั้งหมดของคนนั้นทันที และ cron ลบ session ของผู้ใช้ที่ถูกปิดหรือถูกลบเผื่อแก้ใน DB ตรงๆ
 - **audit_logs** action ของ auth: `auth.login`, `auth.login_failed` (เก็บอีเมลและรหัสข้อผิดพลาด ไม่เก็บรหัสผ่าน), `auth.logout`, `auth.password_reset_requested`, `auth.password_reset`, `auth.password_changed`, `user.activated`, `user.deactivated`
 - log ของ pino ปิดบัง `cookie`, `authorization`, `x-cron-secret` และ `set-cookie`
+
+**Deploy (2026-12-08)**
+
+- Production: `https://portal.sahasa.net` (เดิม dashboard.sahasa.net ย้ายเมื่อ 2026-12-17) ใช้ Node.js app ของ Hostinger แบบ Git (branch `main`) ให้ Hostinger build เอง (`pnpm build`, entry `apps/api/dist/main.js`) แทนแผนเดิมที่จะ build บนเครื่อง เพราะง่ายกว่าและทดสอบแล้วว่า build ได้โดยไม่ต้องต่อ DB
+- `DATABASE_URL` บน Hostinger ใช้ host `127.0.0.1` ไม่ใช้ `localhost`
+- **IP ของผู้ใช้หลัง proxy**: Better Auth อ่าน `X-Forwarded-For` ได้เฉพาะเมื่อมี IP เดียว ถ้ามีหลาย hop ต้องตั้ง `TRUSTED_PROXIES` ไม่อย่างนั้น rate limit นับทุกคนเป็นถังเดียว (ทดสอบแล้วทั้งสองแบบ) ต้องตรวจหลัง deploy ครั้งแรก
+- migration และ seed บน server รันผ่าน SSH ด้วย `db:migrate:prod` / `db:seed:prod` ขั้นตอนเต็มอยู่ใน README หัวข้อ "Deploy บน Hostinger"
 
 **ผู้ใช้และสิทธิ์ (2026-12-01)**
 

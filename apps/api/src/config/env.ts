@@ -20,6 +20,18 @@ export const envSchema = z.object({
     .min(5)
     .max(24 * 60)
     .default(240),
+  // Reverse proxies in front of the app (IPs or CIDRs, comma separated). Needed only when the
+  // proxy sends a multi-hop X-Forwarded-For; without it rate limit falls back to one shared
+  // bucket for everyone (see README "Deploy บน Hostinger")
+  TRUSTED_PROXIES: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
 
   // SMTP for password reset mail (Hostinger mail). Without SMTP_HOST the link is only logged.
   SMTP_HOST: z.string().optional(),

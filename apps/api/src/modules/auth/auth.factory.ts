@@ -13,7 +13,12 @@ export interface AuthDeps {
   mail: Pick<MailService, 'send'>;
   env: Pick<
     Env,
-    'NODE_ENV' | 'BETTER_AUTH_SECRET' | 'BETTER_AUTH_URL' | 'WEB_ORIGIN' | 'SESSION_IDLE_MINUTES'
+    | 'NODE_ENV'
+    | 'BETTER_AUTH_SECRET'
+    | 'BETTER_AUTH_URL'
+    | 'WEB_ORIGIN'
+    | 'SESSION_IDLE_MINUTES'
+    | 'TRUSTED_PROXIES'
   >;
 }
 
@@ -49,7 +54,11 @@ const logger = new Logger('Auth');
 
 export function createAuth({ prisma, mail, env }: AuthDeps) {
   const { expiresIn, updateAge } = sessionTimes(env.SESSION_IDLE_MINUTES);
-  const advanced = { database: { generateId: 'serial' as const } };
+  const advanced = {
+    database: { generateId: 'serial' as const },
+    // Client IP for rate limit and audit log (X-Forwarded-For behind the host's proxy)
+    ...(env.TRUSTED_PROXIES.length > 0 && { ipAddress: { trustedProxies: env.TRUSTED_PROXIES } }),
+  };
   const ipOf = (source: Request | Headers | undefined) =>
     source ? getIP(source, { advanced }) : null;
 

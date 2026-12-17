@@ -263,14 +263,15 @@ pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 - ค่า user / password เริ่มต้นอยู่ใน `.env.example` ที่ root ถ้าจะเปลี่ยนให้คัดลอกเป็น `.env` และแก้ `DATABASE_URL` ใน `apps/api/.env` ให้ตรงกัน
 - `docker compose down` หยุด (ข้อมูลยังอยู่) · `docker compose down -v` ลบข้อมูลทั้งหมด
 
-| คำสั่ง (`pnpm --filter @sahasa/api …`)  | ทำอะไร                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `exec prisma migrate dev --name <ชื่อ>` | แก้ `schema.prisma` แล้วสร้าง migration ใหม่ + apply บนเครื่อง (ต้องถามทีมก่อน)                      |
+| คำสั่ง (`pnpm --filter @sahasa/api …`)  | ทำอะไร                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `exec prisma migrate dev --name <ชื่อ>` | แก้ `schema.prisma` แล้วสร้าง migration ใหม่ + apply บนเครื่อง (ต้องถามทีมก่อน)                       |
 | `db:seed`                             | ใส่ข้อมูลตั้งต้น (เพิ่มเฉพาะแถวที่ยังไม่มี ไม่ทับค่าที่แก้ในระบบ) และสร้าง admin จาก `ADMIN_*` ใน `.env` ถ้ายังไม่มี |
-| `db:reset`                            | ลบทุกตารางบนเครื่อง สร้างใหม่จาก migration แล้ว seed                                              |
-| `exec prisma studio`                  | ดู/แก้ข้อมูลผ่าน browser                                                                         |
-| `user:create-admin`                   | สร้างผู้ใช้ admin คนแรกจาก `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (รหัสผ่านต้องผ่านกฎ SRS 2) |
-| `test:e2e`                            | e2e test ของ API รวม login จริง (ต้องเปิด DB ใน Docker และ seed แล้ว)                           |
+| `db:reset`                            | ลบทุกตารางบนเครื่อง สร้างใหม่จาก migration แล้ว seed                                               |
+| `exec prisma studio`                  | ดู/แก้ข้อมูลผ่าน browser                                                                          |
+| `user:create-admin`                   | สร้างผู้ใช้ admin คนแรกจาก `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (รหัสผ่านต้องผ่านกฎ SRS 2)  |
+| `db:migrate:prod` / `db:seed:prod`    | ใช้บน server (SSH): apply migration / seed + admin จากไฟล์ที่ build แล้ว ไม่ build ซ้ำ              |
+| `test:e2e`                            | e2e test ของ API รวม login จริง (ต้องเปิด DB ใน Docker และ seed แล้ว)                            |
 
 บน Hostinger ไม่ใช้ Docker: สร้าง database ใน hPanel แล้วรัน `prisma migrate deploy` (apply เฉพาะ migration ที่ยังไม่ได้รัน) ตามด้วย `db:seed` ครั้งแรก
 
@@ -285,16 +286,63 @@ pnpm dev                                 # api :3000 + web :5173 (proxy /api)
 | `pnpm format`                        | Prettier                                        |
 | `pnpm storybook`                     | Storybook ที่ :6006                               |
 
-## Deploy บน Hostinger (ร่าง)
+## Deploy บน Hostinger
 
-1. build บนเครื่องหรือ GitHub Actions (`pnpm build`) ไม่ build บน Hostinger เพราะ RAM ใช้ร่วมกัน
-2. อัปโหลด `apps/api/dist`, `apps/web/dist`, `packages/shared/dist` และ package.json ที่เกี่ยวข้อง
-3. hPanel → Node.js: entry `apps/api/dist/main.js`, Node 22, ตั้ง environment variable ตาม `.env.example`
-4. hPanel → Cron: ทุก 5 นาที
-   `curl -s -X POST -H "x-cron-secret: <CRON_SECRET>" https://<domain>/api/jobs/run`
+Production: **https://portal.sahasa.net** · Hostinger Node.js app แบบ Git (Hostinger clone, install และ build บน server เอง)
+
+### ตั้งค่าครั้งแรก (hPanel)
+
+1. **Subdomain** `portal.sahasa.net` + เปิด SSL (ต้องเป็น https เพราะ cookie login เป็น Secure)
+2. **Databases → MySQL**: สร้าง database และ user (utf8mb4) · ทดสอบแล้วว่า migration, seed และ e2e ผ่านทั้ง MariaDB 10.5 และ 11.8
+3. **Emails**: mailbox สำหรับส่งลิงก์ตั้งรหัสผ่าน (SMTP `smtp.hostinger.com:465`)
+4. **Node.js → เชื่อม Git**
+
+   | ช่อง                 | ค่า                                                                 |
+   | ------------------- | ------------------------------------------------------------------ |
+   | Repository / branch | repo นี้ · `main` (deploy จาก main เท่านั้น)                            |
+   | Node version        | 22                                                                 |
+   | Root directory      | `/`                                                                |
+   | Build command       | `pnpm build` (shared → web → api รวม `prisma generate` ไม่ต้องต่อ DB) |
+   | Entry file          | `apps/api/dist/main.js`                                            |
+
+5. **Environment variables** ใส่ใน hPanel ตาม `apps/api/.env.example` (ค่าจริงเก็บใน `.env.production` ที่ root ของ repo บนเครื่อง cholcool ซึ่งไม่อยู่ใน git (ตัวแปร `DB_*`, `APP_URL`, `HOSTINGER_*` ในไฟล์นั้นเป็นข้อมูลอ้างอิง แอปไม่ได้ใช้ แอปใช้แค่ `DATABASE_URL`))
+   - `NODE_ENV=production` (เปิด rate limit และบังคับต้องมี SMTP)
+   - `DATABASE_URL=mysql://<user>:<pass>@127.0.0.1:3306/<db>` — **ใช้ `127.0.0.1` ห้ามใช้ `localhost`** (อาจกลายเป็น IPv6 แล้ว DB user ไม่มีสิทธิ์)
+   - `BETTER_AUTH_URL` และ `WEB_ORIGIN` = `https://portal.sahasa.net`
+   - `BETTER_AUTH_SECRET`, `CRON_SECRET` สุ่มใหม่ (`openssl rand -base64 48`) ห้ามใช้ค่าเดียวกับเครื่อง dev
+   - `SMTP_*`, `MAIL_FROM`, `SESSION_IDLE_MINUTES=240`
+   - `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` (ไม่ต้องลง git hook บน server)
+   - `TRUSTED_PROXIES` เว้นไว้ก่อน ดูข้อ "ตรวจ IP" ด้านล่าง
+6. **Deploy ครั้งแรก** แล้วเข้า SSH สร้าง migration และ seed:
+   ```bash
+   # เก็บ env สำหรับคำสั่ง SSH ไว้นอกโฟลเดอร์แอป (ค่าเดียวกับใน hPanel + ADMIN_*) แล้ว chmod 600
+   nano ~/sahasa.env && chmod 600 ~/sahasa.env
+   cd <โฟลเดอร์แอป>
+   set -a && . ~/sahasa.env && set +a
+   pnpm --filter @sahasa/api db:migrate:prod   # prisma migrate deploy
+   pnpm --filter @sahasa/api db:seed:prod      # ข้อมูลตั้งต้น + admin จาก ADMIN_* (ถ้ายังไม่มี)
+   ```
+   สร้าง admin เสร็จแล้วลบ `ADMIN_PASSWORD` ออกจาก `~/sahasa.env` ได้
+7. **Cron** ทุก 5 นาที (ล้าง session/token/rate limit ที่หมดอายุ):
+   ```bash
+   curl -s -X POST -H "x-cron-secret: <CRON_SECRET>" https://portal.sahasa.net/api/jobs/run
+   ```
+
+### deploy ครั้งต่อไป
+
+merge เข้า `main` → Hostinger build ใหม่ ถ้ามี migration ใหม่ให้เข้า SSH รัน `db:migrate:prod` (ขั้นตอนข้อ 6) ทันทีที่ build เสร็จ (ระหว่างนั้นหน้าที่ใช้ตารางใหม่จะ error)
+
+### ตรวจหลังขึ้น
+
+- [ ] `https://portal.sahasa.net/api/health` ได้ `"db":"up"`
+- [ ] login ด้วย admin ได้, refresh หน้า `/users/roles` แล้วไม่ 404
+- [ ] ลืมรหัสผ่าน → ได้อีเมลจริง → ตั้งรหัสใหม่ได้
+- [ ] **ตรวจ IP**: login แล้วเปิด Audit log ช่อง IP ต้องเป็น IP จริงของเรา ถ้าเป็น `-` แปลว่า proxy ส่ง `X-Forwarded-For` มาหลาย IP ให้ดู header นี้ใน log ของ Node app (บรรทัด `request completed`) แล้วใส่ IP ของ proxy ใน `TRUSTED_PROXIES` **ถ้าไม่แก้ rate limit จะนับทุกคนรวมกัน (login ได้รวมกัน 5 ครั้ง/นาที)**
+- [ ] login ผิดเกิน 5 ครั้งใน 1 นาทีต้องได้ "ลองหลายครั้งเกินไป"
+- [ ] cron เรียกแล้วได้ `{"processed":0,"authCleanup":…}`
+- [ ] ดู RAM ของบัญชีหลัง build (ใช้ร่วมกับ Car-Siam)
 
 ## สิ่งที่ยังไม่ได้ทำ
 
-- query ตารางจริงใน service (ตอนนี้มีแค่ schema + seed) และผู้ใช้ admin คนแรก (รอ Better Auth)
-- Better Auth + session ใน MariaDB, RBAC ด้วย @casl/ability
+- query ตารางจริงใน service (ทำแล้วเฉพาะ auth และ users)
 - Playwright E2E ของทั้งระบบ, Sentry

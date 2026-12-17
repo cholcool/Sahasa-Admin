@@ -29,6 +29,7 @@ import { MeService } from './me.service.js';
             BETTER_AUTH_URL: config.get('BETTER_AUTH_URL', { infer: true }),
             WEB_ORIGIN: config.get('WEB_ORIGIN', { infer: true }),
             SESSION_IDLE_MINUTES: config.get('SESSION_IDLE_MINUTES', { infer: true }),
+            TRUSTED_PROXIES: config.get('TRUSTED_PROXIES', { infer: true }),
           },
         }),
       }),
